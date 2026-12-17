@@ -164,6 +164,13 @@ async function checkPrepared(page: Page, mobile: boolean) {
   assert.equal(await turns.count(), 3);
   await clear();
 
+  // The deployed model once reversed the winner at Jefferson and Galax.
+  await typed("In two sentences, how did the HYDRA AGU26 correction study differ from DirectFlow?");
+  await latest.getByText("Prepared answer").waitFor();
+  await latest.getByText(/NWM had higher mean Nash–Sutcliffe efficiency than all four DirectFlow models/).first().waitFor();
+  assert.equal(await latest.getByRole("link", { name: "DirectFlow", exact: true }).getAttribute("href"), facts.directFlow.assessment);
+  await clear();
+
   // Exact aliases should retain DirectFlow until a visitor explicitly changes studies.
   await typed("What is DirectFlow?");
   await latest.getByText(/predicts streamflow directly/).waitFor();

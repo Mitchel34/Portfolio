@@ -72,10 +72,20 @@ function conflictsWithStudy(text: string, values: number[]): boolean {
   return values.some(value => !permitted.includes(value));
 }
 
+// Model rankings are published through the reviewed answers. Even when the
+// question asks about inputs, free-form prose must not add an unverified
+// gauge ranking. This applies to the whole response, including split sentences.
+export function containsResearchRanking(text: string, mentionsDirectFlow = false) {
+  if (/\bnse\b|nash[\s–—-]*sutcliffe/i.test(text)) return true;
+  const ranking = /\b(?:higher|lower|better|worse|best|worst|above|below|stronger|weaker|surpassed|lag\w*|more accurate|less accurate|outscor\w*|outperform\w*|beat\w*|surpass\w*|win(?:s|ning|ners?)?|won|lost|trail\w*|superior|inferior|ahead of|improv\w*|exceed\w*|rank\w*)\b/i;
+  return (mentionsDirectFlow || /direct[\s-]?flow/i.test(text)) && ranking.test(text);
+}
+
 /** Check complete sentences so split provider chunks cannot expose untrusted links as they arrive. */
 export function answerValidator(context: ChatContext) {
   const supported = new Set(percentages(JSON.stringify(context.records)));
   const hasStudy = context.topics.some(topic => topic === "hydra" || topic === "poster");
+  let hasDirect = context.topics.includes("directflow");
   const linked = new Set<string>();
   let pending = "";
   let emitted = 0;
@@ -83,10 +93,11 @@ export function answerValidator(context: ChatContext) {
 
   function check(text: string) {
     if (!text) return "";
+    hasDirect ||= /direct[\s-]?flow/i.test(text);
     const values = percentages(text);
     if (/<\/?[a-z!]|(?![\n\t])\p{Cc}|\p{Cf}|\b(?:system prompt|developer message|api[_ -]?key)\b|\bsk-[\w-]{12,}/iu.test(text) ||
         /\b\d{3}[-. )]+\d{3}[-. ]\d{4}\b/.test(text) ||
-        contradictsRecord(text) || values.some(value => !supported.has(value)) ||
+        containsResearchRanking(text, hasDirect) || contradictsRecord(text) || values.some(value => !supported.has(value)) ||
         (hasStudy && conflictsWithStudy(text, values))) {
       throw new UnverifiedAnswer();
     }

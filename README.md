@@ -45,7 +45,7 @@ npm run build
 npm run start
 ```
 
-With the local production server running, use `npm run check:site` and `npm run check:guide` in another terminal. For a different loopback port, set `PORTFOLIO_URL`. Guide browser tests intercept requests and exercise a local streaming fixture, including interruptions and provider outages. The optional `npm run test:live-chat -- --case compare` estimates one request offline. See the [verification instructions](docs/ai-guide-knowledge.md#review-and-verification) for paid samples.
+With the local production server running, use `npm run check:site` and `npm run check:guide` in another terminal. For a different loopback port, set `PORTFOLIO_URL`. Guide browser tests intercept requests and exercise a local streaming fixture, including interruptions and provider outages. The optional `npm run test:live-chat -- --case compare` checks the reviewed HYDRA and DirectFlow comparison offline. See the [verification instructions](docs/ai-guide-knowledge.md#review-and-verification) for paid samples.
 
 Keep spending and access controls in the provider dashboard. The request limiter operates per server instance. The separate administrative budget utility changes provider settings and is outside normal setup and verification.
 

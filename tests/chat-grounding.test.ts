@@ -31,3 +31,37 @@ test("HYDRA percentages stay scoped to the gauge, metric and intervention", () =
   const correct = "At 18 hours MAE was 30–38% lower at Jefferson and 22–29% lower at Galax.";
   assert.equal(check(correct), correct);
 });
+
+test("a free-form reply cannot reverse the DirectFlow result in an unrelated answer", () => {
+  const context = retrieveChatContext([{ role: "user", content: "What inputs did DirectFlow use?" }]);
+  for (const claim of [
+    "DirectFlow’s saved models had higher mean NSE than NWM at Jefferson and Galax.",
+    "NWM did worse than DirectFlow at Galax.",
+    "NWM lost to DirectFlow at Jefferson and Galax.",
+    "NWM lagged DirectFlow at Galax.",
+    "DirectFlow outscored NWM at Jefferson.",
+    "DirectFlow was best at Galax.",
+    "The models showed stronger performance than NWM at both sites.",
+    "DirectFlow was more accurate than NWM at Jefferson and Galax.",
+    "DirectFlow scored above NWM at Jefferson and Galax.",
+    "The saved networks beat the national forecast in Jefferson.",
+  ]) {
+    const validated = answerValidator(context);
+    const displayed: string[] = [];
+    assert.throws(() => {
+      for (const char of claim) displayed.push(...validated.add(char));
+      displayed.push(validated.finish());
+    }, UnverifiedAnswer);
+    assert.deepEqual(displayed, []);
+  }
+});
+
+test("a mention of DirectFlow carries forward for pronouns without blocking the word window", () => {
+  const stream = answerValidator(retrieveChatContext([{ role: "user", content: "Tell me about the HYDRA projects." }]));
+  const data = "DirectFlow used streamflow and weather data. ";
+  assert.deepEqual(stream.add(data), [data]);
+  assert.throws(() => stream.add("It beat NWM at both sites. "), UnverifiedAnswer);
+  const inputs = answerValidator(retrieveChatContext([{ role: "user", content: "Describe the DirectFlow inputs." }]));
+  const safe = "The model uses a 168-hour window of past flow.";
+  assert.equal(inputs.add(safe).join("") + inputs.finish(), safe);
+});
