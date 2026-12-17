@@ -417,6 +417,7 @@ test("the AGU and DirectFlow comparison preserves the direction of each metric w
     "Compare the AGU26 study and DirectFlow.",
   ]) {
     const text = await reviewed(question, facts.directFlow.assessment);
+    assert.equal(text.split(/[.!?](?:\s+|$)/).filter(Boolean).length, 2);
     assert.match(text, /18 hours.*lowered mean absolute error at Jefferson and Galax/);
     assert.match(text, /matched hours 1–16, \*\*NWM had higher mean Nash–Sutcliffe efficiency than all four DirectFlow models at Jefferson and Galax/);
     assert.match(text, /Sugar Grove depended on the model/);
