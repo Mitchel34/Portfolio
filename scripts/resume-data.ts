@@ -33,7 +33,7 @@ export const resume = {
       lines: [
         [
           "Aligned USGS gauge readings with HRRR weather and soil data in Python. Trained ",
-          { text: "LSTM, GRU and Transformer models", href: hydra.code },
+          { text: "LSTM, GRU+Conv and Transformer models", href: hydra.code },
           " to correct National Water Model (NWM) streamflow forecasts 1 to 18 hours ahead.",
         ],
         [
@@ -49,7 +49,7 @@ export const resume = {
         [
           "In a separate ",
           { text: "DirectFlow", href: sources.directFlow },
-          " study, compared four architectures across 180 training runs to predict streamflow directly.",
+          ` study, compared four architectures across ${facts.directFlow.developmentFits} training runs to predict streamflow directly.`,
         ],
       ],
     },

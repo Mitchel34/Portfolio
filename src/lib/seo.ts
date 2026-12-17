@@ -26,7 +26,7 @@ export const DEFAULT_KEYWORDS = [
   "DirectFlow forecasts",
   "NextGen reforecast software",
   "forecast evaluation",
-  "open source research code",
+  "public research code",
 ];
 
 export function absoluteUrl(pathname = "/") {

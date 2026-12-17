@@ -141,7 +141,7 @@ export type SitePage = { label: string; href: string; description: string };
 
 export const sitePages: SitePage[] = [
   { label: "About", href: "/about", description: "The longer story and how I work" },
-  { label: "Projects", href: "/projects", description: "Case studies and open source" },
+  { label: "Projects", href: "/projects", description: "Case studies and public code" },
   { label: "Research", href: "/research", description: "HYDRA in full" },
   { label: "Coursework", href: "/coursework", description: "UT Austin M.S. AI courses" },
   { label: "Résumé", href: "/resume", description: "PDF, experience, education" },
@@ -287,6 +287,13 @@ export const story: StoryChapter[] = [
   },
   {
     marker: "IV",
+    period: "2025 – present",
+    title: "Ari Integrated Holdings",
+    role: "Chief Technology Officer & Director",
+    link: { label: "Harmony", href: "/projects/harmony" },
+  },
+  {
+    marker: "V",
     period: `2026 – expected ${ut.graduation}`,
     title: "The University of Texas at Austin",
     role: `M.S. Artificial Intelligence · ${ut.gpa} GPA (${ut.gpaStatus})`,
@@ -482,11 +489,11 @@ export const about = {
 };
 
 export const sources = {
-  methods: `${hydra.code}/blob/main/METHODS.md`,
-  inputRemovals: `${hydra.code}/blob/main/results/input_removals.csv`,
-  directFlow: "https://github.com/Mitchel34/hydra-directflow",
-  assessment: "https://github.com/Mitchel34/hydra-directflow/blob/main/reports/assessment-firstpass-v1/README.md",
-  peaks: "https://github.com/Mitchel34/hydra-directflow/blob/main/reports/assessment-event-diagnostics-v1/README.md",
+  methods: hydra.methods,
+  inputRemovals: hydra.inputRemovals,
+  directFlow: facts.directFlow.code,
+  assessment: facts.directFlow.assessment,
+  peaks: facts.directFlow.peaks,
   nextGen: "https://github.com/Mitchel34/nextgen-reforecast-software",
   colab: "https://github.com/Mitchel34/agu26-colab",
   pulse: "https://github.com/Mitchel34/coinbase-pulse-trader-showcase",
@@ -676,7 +683,7 @@ export const research = {
     `We used May 2021 through April 2022 for development, then evaluated the models from ${hydra.period}. We averaged each model’s scores over three training seeds.`,
     resultsAt18,
     mae18.sugarGrove,
-    "When we retrained without initial soil moisture, mean squared error pooled across hours 1–18 rose at Jefferson and Galax. At Sugar Grove it changed by less than 1%.",
+    `When we retrained without initial soil moisture, mean squared error pooled over hours 1–18 rose ${hydra.soilRemoval.jefferson} at Jefferson and ${hydra.soilRemoval.galax} at Galax relative to the same models with all inputs. At Sugar Grove it changed by ${hydra.soilRemoval.sugarGrove}.`,
   ],
   reproducibility: [
     "The study repository includes code for all three architectures and the predictor groups used in each experiment.",
@@ -691,7 +698,7 @@ export const research = {
     assessment:
       "I evaluated saved LSTM, Transformer, GRU–Transformer and Mamba2–Transformer models without retraining. NWM had higher mean Nash–Sutcliffe efficiency at Jefferson and Galax. Results at Sugar Grove varied, and the saved models underestimated extreme peaks.",
     limits:
-      "DirectFlow forecasts span hours 1–18. We matched NWM forecasts at hours 1–16 using runs issued two hours earlier. We simulated an observation delay using revised historical USGS records.",
+      `DirectFlow forecasts span hours ${facts.directFlow.forecastHours}. We matched NWM forecasts at hours ${facts.directFlow.matchedHours} using runs issued two hours earlier. We simulated an observation delay using revised historical USGS records.`,
     href: sources.directFlow,
     assessmentHref: sources.assessment,
     peaksHref: sources.peaks,
@@ -935,7 +942,7 @@ export const talks: TalkItem[] = [
       `I presented our study of local corrections to National Water Model forecasts. My coauthors were ${poster.authors[1]} and ${poster.authors[2]}`,
     links: [
       { label: "Poster (PDF)", href: poster.pdf },
-      { label: "AGU poster record", href: poster.url },
+      { label: "AGU abstract", href: poster.url },
       { label: "Study code", href: hydra.code },
     ],
     past: true,

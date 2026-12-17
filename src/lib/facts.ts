@@ -38,11 +38,29 @@ export const facts = {
     code: "https://github.com/Mitchel34/agu-hydra-streamflow-correction",
     scores: "https://github.com/Mitchel34/agu-hydra-streamflow-correction/blob/main/results/scores_by_lead.csv",
     study: "https://www.hydramodel.ai/",
+    methods: "https://github.com/Mitchel34/agu-hydra-streamflow-correction/blob/main/METHODS.md",
+    inputRemovals: "https://github.com/Mitchel34/agu-hydra-streamflow-correction/blob/main/results/input_removals.csv",
     period: "May 2022 to April 2023",
+    // All three networks had lower MAE than NWM over these lead hours, based on scores_by_lead.csv.
+    lowerMaeHours: { jefferson: "2–18", galax: "5–18", sugarGrove: "none" },
+    // % increase in pooled H1–18 MSE vs matched full-input refits. The 61% is Galax's Transformer.
+    soilRemoval: { jefferson: "16–30%", galax: "22–61%", galaxTransformer: "61%", sugarGrove: "less than 1%" },
+    // Separate comparison against the original NWM, pooled across forecast hours 1–18.
+    pooledMse: { jefferson: "41–46%", galax: "36–49%", sugarGrove: "within about 1%" },
     mae18: {
       jefferson: "30–38%",
       galax: "22–29%",
       sugarGrove: "At Sugar Grove, two models reduced error by less than 1% and the Transformer increased it by 15%.",
     },
+  },
+  directFlow: {
+    code: "https://github.com/Mitchel34/hydra-directflow",
+    development: "https://github.com/Mitchel34/hydra-directflow/blob/main/docs/primary-development-review.md",
+    assessment: "https://github.com/Mitchel34/hydra-directflow/blob/main/reports/assessment-firstpass-v1/README.md",
+    peaks: "https://github.com/Mitchel34/hydra-directflow/blob/main/reports/assessment-event-diagnostics-v1/README.md",
+    developmentFits: 180,
+    assessedModels: 36,
+    forecastHours: "1–18",
+    matchedHours: "1–16",
   },
 } as const;
