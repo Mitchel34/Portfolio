@@ -11,17 +11,16 @@
     "test:live-chat": "tsx scripts/test-live-chat.ts",
     "configure:chat-budget": "tsx scripts/configure-chat-budget.ts",
     "resume": "tsx scripts/build-resume.ts",
-    "check:guide": "tsx scripts/check-guide.ts"
+    "check:guide": "tsx scripts/check-guide.ts",
+    "check:site": "tsx scripts/check-site.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
     "clsx": "^2.1.1",
-    "framer-motion": "^12.29.2",
     "lucide-react": "^0.563.0",
     "next": "16.5.3",
     "next-themes": "^0.4.6",
     "openai": "^7.53.0",
-    "pdf-parse": "^1.1.1",
     "react": "19.2.9",
     "react-dom": "19.2.9",
     "resend": "^6.9.3",
@@ -35,6 +34,7 @@
     "axe-core": "4.14.1",
     "eslint": "^9",
     "eslint-config-next": "16.5.3",
+    "pdf-parse": "^1.1.4",
     "playwright": "1.66.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
