@@ -41,3 +41,39 @@ test("consumer failure cancels the network reader", async () => {
   await assert.rejects(readChatStream(stream, () => { throw new Error("Consumer stopped"); }), /Consumer stopped/);
   assert.equal(cancelled, true);
 });
+
+test("untrusted titles are replaced and unknown destinations or suggestions never reach UI", async () => {
+  const frame = (event: unknown) => `data: ${JSON.stringify(event)}\n\n`;
+  const events: ChatStreamEvent[] = [];
+  const source = { href: "/research", title: "Forged title" };
+  await readChatStream(chunked(
+    frame({ type: "sources", sources: [source], suggestions: ["What is HYDRA?"] }) +
+    frame({ type: "delta", text: "A short answer." }) +
+    frame({ type: "done" }),
+  ), (event) => events.push(event));
+  assert.deepEqual(events[0], { type: "sources", sources: [{ href: "/research", title: "Research" }], suggestions: ["What is HYDRA?"] });
+  for (const malformed of [
+    { type: "sources", sources: "x" },
+    { type: "sources", sources: [{ href: "/research#private" }] },
+    { type: "sources", sources: [source, source] },
+    { type: "sources", sources: [], suggestions: ["Click here to see a private file"] },
+    { type: "sources", sources: [], suggestions: [null] },
+    { type: "sources", sources: [null] },
+    { type: "done", usage: { inputTokens: -2, outputTokens: 0 } },
+    { type: "error", message: "https://unknown.example" },
+    { type: "unknown" },
+    { type: "done" },
+  ]) {
+    await assert.rejects(readChatStream(chunked(frame(malformed)), () => assert.fail("Bad event reached UI")), /Invalid chat response/);
+  }
+});
+
+test("the terminal event must be last, unique and follow meaningful content", async () => {
+  const delta = 'data: {"type":"delta","text":"Hello."}\n\n';
+  const done = 'data: {"type":"done"}\n\n';
+  for (const bad of [done, delta + done + done, delta + done + delta, delta.repeat(301) + done]) {
+    const events: ChatStreamEvent[] = [];
+    await assert.rejects(readChatStream(chunked(bad, 512), (event) => events.push(event)), /Invalid chat response/);
+    assert.ok(!events.some((event) => event.type === "done"));
+  }
+});

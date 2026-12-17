@@ -5,13 +5,16 @@ import {
   getInlineChatHrefs,
   getPreparedChatAnswer,
   getUnlinkedChatSources,
+  isPreparedSuggestion,
   isTrustedChatHref,
   parseChatAnswer,
   preparedAnswers,
   suggestions,
   type ChatStreamEvent,
 } from "../src/lib/chat";
-import { guide } from "../src/lib/content";
+import { guide, research } from "../src/lib/content";
+import { retrieveChatContext } from "../src/lib/chat-knowledge";
+import { facts } from "../src/lib/facts";
 import {
   buildChatInstructions,
   createChatHandler,
@@ -48,9 +51,10 @@ test("prepared suggestions work with no key and cannot invoke the provider or pa
     const response = await handler(request({ messages: question(prepared.question.toUpperCase().replace(/\?$/, " !!! ")) }));
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("x-chat-answer-type"), "prepared");
+    assert.equal(response.headers.get("x-chat-revision"), facts.revision);
     const received = events(await response.text());
     assert.deepEqual(received, [
-      { type: "sources", sources: prepared.sources },
+      { type: "sources", sources: prepared.sources, suggestions: prepared.suggestions },
       { type: "delta", text: prepared.content },
       { type: "done" },
     ]);
@@ -73,7 +77,7 @@ test("prepared-answer conversations can be followed by a custom provider-backed 
     streamResponse: async (messages) => {
       receivedMessages = messages;
       return (async function* () {
-        yield { type: "response.output_text.delta", delta: "Results are still pending." };
+        yield { type: "response.output_text.delta", delta: "The results varied by gauge." };
         yield { type: "response.completed" };
       })();
     },
@@ -146,9 +150,9 @@ test("streams incremental deltas with trusted sources and only marks successful 
   const handler = createChatHandler({
     ...baseOptions,
     streamResponse: async () => (async function* () {
-      yield { type: "response.output_text.delta", delta: "HYDRA is " };
+      yield { type: "response.output_text.delta", delta: "HYDRA studies streamflow. " };
       await new Promise((resolve) => setTimeout(resolve, 5));
-      yield { type: "response.output_text.delta", delta: "ongoing research." };
+      yield { type: "response.output_text.delta", delta: "The results varied by gauge." };
       yield { type: "response.completed" };
     })(),
   });
@@ -165,7 +169,7 @@ test("streams incremental deltas with trusted sources and only marks successful 
     text += new TextDecoder().decode(chunk.value);
   }
   const received = events(text);
-  assert.deepEqual(received.filter((event) => event.type === "delta").map((event) => event.text), ["HYDRA is ", "ongoing research."]);
+  assert.deepEqual(received.filter((event) => event.type === "delta").map((event) => event.text), ["HYDRA studies streamflow. ", "The results varied by gauge."]);
   assert.equal(received.at(-1)?.type, "done");
   const sources = received[0];
   assert.equal(sources.type, "sources");
@@ -282,13 +286,20 @@ test("short follow-ups keep the prior project source and never return fabricated
   assert.ok(!changedTopic.some((source) => source.href === "/projects/hydra-temporal"));
 });
 
-test("instructions preserve current research and autonomy boundaries", () => {
-  const instructions = buildChatInstructions();
-  assert.match(instructions, /saved-model assessment.*complete/i);
-  assert.match(instructions, /no live-execution/i);
-  assert.match(instructions, /not Mitchel/);
-  assert.match(instructions, /planned/);
-  assert.ok(!instructions.includes("Achieved up to 48%"));
+test("instructions include the selected evidence and keep project limits distinct", () => {
+  const ask = (content: string) => buildChatInstructions(retrieveChatContext([{ role: "user", content }]));
+  const direct = ask("Explain the DirectFlow evaluation.");
+  assert.ok(direct.includes(research.directFlow.assessment));
+  assert.ok(direct.includes(research.directFlow.limits));
+  assert.doesNotMatch(direct, /USAA|Harmony|MazeApp|4\.0 GPA/);
+  const harmony = ask("What is the architecture of Harmony?");
+  assert.match(harmony, /synthetic inputs/);
+  assert.match(harmony, /not Mitchel/);
+  assert.doesNotMatch(harmony, /DirectFlow|Sugar Grove|USGS/);
+  const education = ask("Which UT Austin courses are complete?");
+  assert.match(education, /Planned/);
+  assert.match(education, /Completed/);
+  assert.ok(education.includes(facts.ut.gpa));
 });
 
 test("project names outrank generic model keywords and case studies are not coursework", () => {
@@ -306,31 +317,36 @@ test("project names outrank generic model keywords and case studies are not cour
   assert.ok(education.some((source) => source.href === "/coursework"));
 });
 
-test("prepared answers stay grounded: one per suggestion, trusted links only, no hedging boilerplate", () => {
-  assert.equal(preparedAnswers.length, suggestions.length);
+test("every suggestion and follow-up resolves to a prepared answer with approved evidence", () => {
+  assert.ok(preparedAnswers.length >= suggestions.length);
   assert.ok(suggestions.length >= 3 && suggestions.length <= 5);
-  for (const [index, prepared] of preparedAnswers.entries()) {
-    assert.equal(prepared.question, suggestions[index].question);
+  assert.equal(new Set(preparedAnswers.map((answer) => answer.question)).size, preparedAnswers.length);
+  for (const { question } of suggestions) assert.ok(isPreparedSuggestion(question));
+  for (const prepared of preparedAnswers) {
     assert.equal(getPreparedChatAnswer(prepared.question), prepared);
-    assert.ok(prepared.content.length <= 1_800, "prepared answers must fit the history limit");
-    assert.ok(prepared.sources.length >= 1, "every prepared answer links somewhere");
+    assert.ok(prepared.content.length <= 1_800);
+    assert.ok(prepared.sources.length >= 1 && prepared.sources.length <= 4);
+    assert.ok(prepared.suggestions.length >= 1 && prepared.suggestions.length <= 3);
+    assert.ok(prepared.suggestions.every(isPreparedSuggestion));
+    assert.ok(!prepared.suggestions.includes(prepared.question));
     for (const [, href] of prepared.content.matchAll(/\]\(([^)]+)\)/g)) assert.ok(isTrustedChatHref(href), href);
     assert.doesNotMatch(prepared.content, /portfolio[- ]report|the portfolio (reports|lists|says)/i);
   }
   const hydra = getPreparedChatAnswer("What is HYDRA?")!.content;
-  assert.match(hydra, /saved-model assessment.*complete/);
-  assert.match(hydra, /do not establish a blanket improvement/);
+  assert.match(hydra, /AGU26.*correct/);
+  assert.match(hydra, /DirectFlow.*directly.*NextGen.*separate/);
   assert.doesNotMatch(hydra, /\d+%/);
-  assert.match(getPreparedChatAnswer("What is Harmony?")!.content, /no live-execution or investment-performance claims/);
-  assert.match(getPreparedChatAnswer("What roles is he looking for?")!.content, /can’t pass messages along/);
+  assert.match(getPreparedChatAnswer("What is Harmony?")!.content, /person must approve/);
+  assert.match(getPreparedChatAnswer("What roles is he looking for?")!.content, /contact him directly/);
 });
 
 test("each destination is offered once: linked in the text or listed as related, never both", () => {
   for (const prepared of preparedAnswers) {
     const inline = getInlineChatHrefs(prepared.content);
     assert.equal(new Set(inline).size, inline.length);
-    assert.deepEqual(prepared.sources.map((source) => source.href), inline);
-    assert.deepEqual(getUnlinkedChatSources(prepared.content, prepared.sources), []);
+    const related = getUnlinkedChatSources(prepared.content, prepared.sources).map((source) => source.href);
+    assert.deepEqual(prepared.sources.map((source) => source.href), [...inline, ...related]);
+    assert.equal(new Set([...inline, ...related]).size, inline.length + related.length);
   }
   const generated = "See the [HYDRA case study](/projects/hydra-temporal). More in the [case study](/projects/hydra-temporal).";
   assert.deepEqual(getInlineChatHrefs(generated), ["/projects/hydra-temporal"]);

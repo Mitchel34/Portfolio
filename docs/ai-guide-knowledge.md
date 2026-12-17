@@ -1,24 +1,44 @@
-# AI guide knowledge
+# Ask about Mitchel
 
-Reviewed November 10, 2026. The guide serves a versioned public snapshot; it does not browse, read private workspaces, or synchronize itself with project activity.
+The guide uses the public records in [facts.ts](../src/lib/facts.ts) and [content.ts](../src/lib/content.ts). The revision and review date live in the facts file. Changes take effect on deployment. Conversations cannot update the record.
 
-`src/lib/content.ts` owns the public facts. `buildChatProfile()` in `src/lib/chat-knowledge.ts` includes all case studies, GreenSpace client work, every listed repository, coursework, toolkit, service, research, talks, and public contact details. Prepared HYDRA answers use the same research summary as generated answers. Exact published destinations form the link allowlist; a known domain does not authorize arbitrary paths.
+## Answer paths
 
-## Research sources and boundaries
+**Prepared questions** run in the browser. The same answers are available through `POST /api/chat` without invoking OpenAI or the paid-request limiter. The [answer registry](../src/lib/chat.ts) contains the suggested questions, exact aliases, follow-up options and corrections for recurring misconceptions. The browser retains the conversation in memory until the visitor clears it or reloads the page.
 
-- [DirectFlow protocol](https://github.com/Mitchel34/hydra-directflow/blob/main/docs/primary-training-protocol-v1.md): current inputs, four model families, PyTorch backends, temporal splits, and simulated availability conventions.
-- [Saved-model assessment](https://github.com/Mitchel34/hydra-directflow/blob/main/reports/assessment-firstpass-v1/README.md): frozen-checkpoint assessment without retraining or transform refits; site/model-dependent results; independent H1–18 forecasts versus matched NWM H1–16 support. This report supersedes the older sealed-assessment language in that repository’s root README.
-- [Peak diagnostics](https://github.com/Mitchel34/hydra-directflow/blob/main/reports/assessment-event-diagnostics-v1/README.md): extreme-peak underprediction in the assessed saved models. These later diagnostics supersede the first-pass report’s then-pending event-analysis status.
-- [NextGen Reforecast Software](https://github.com/Mitchel34/nextgen-reforecast-software): a separate planning/provenance package, local browser prototype, and qualified diagnostic execution path. Hosted automatic execution and scientific release remain unfinished. Engineering tests do not establish forecast skill or campaign speedup.
+**Custom questions** use the [topic selector](../src/lib/chat-topics.ts). It resolves named projects before general terms, carries a subject into short follow-ups and changes scope when the visitor names another subject. [Retrieval](../src/lib/chat-knowledge.ts) selects up to four public records. An overview uses summaries. The full profile is available for tests and editorial audits only.
 
-DirectFlow predicts discharge directly; NWM is an external comparator. Revised historical USGS observations and a simulated two-hour delay do not reconstruct original publication availability. Weather-plus-soil is a joint input comparison. No universal improvement, verified 48% gain, live forecasting service, or completed publication is claimed. The accepted AGU abstract’s ERA5 framing is kept distinct from the current issued-HRRR experiment.
+The server sends the latest question and relevant records to the provider. For a short follow-up after a prepared answer, the server can reconstruct the previous exchange from the public registry. Other client-supplied assistant messages never enter the provider prompt. There is no private workspace, file, email or web lookup, and the guide cannot book a call or take actions. Requests use `store: false` and no automatic retries. Provider retention policies still apply.
 
-GreenSpace, Harmony, USAA, smaller repositories, coursework, and biography use their existing public portfolio records. The three ML systems labs use their public READMEs and pinned results reports linked in each shared repository record. Their synthetic evaluations do not establish production reliability or performance. No private Harmony repository URL or operational performance was inferred. Accepted conference dates do not prove a presentation was delivered after the date passes.
+**Unavailable answers** leave prepared questions and relevant sources available. Interrupted and stopped answers are excluded from subsequent history. Retry is an explicit visitor action.
 
-## Updating and validation
+## Evidence and interpretation
 
-When public project facts change, update shared content and this review record from the owning source. Keep current findings separate from planned work and older research phases. Deploy the updated content; the running guide does not learn from conversations.
+| Topic | Public record | Scope |
+| --- | --- | --- |
+| AGU26 HYDRA | [Poster PDF](https://mitchelcarson.com/hydra-agu26.pdf), [study code](https://github.com/Mitchel34/agu-hydra-streamflow-correction), [methods](https://github.com/Mitchel34/agu-hydra-streamflow-correction/blob/main/METHODS.md) | Retrospective local correction of National Water Model forecasts at three gauges. The study compared forecasts with observations. It did not measure earlier warnings or lives saved. |
+| Forecast error | [Scores by gauge and forecast hour](https://github.com/Mitchel34/agu-hydra-streamflow-correction/blob/main/results/scores_by_lead.csv), [interactive findings](https://www.hydramodel.ai/) | The chart compares mean absolute error at individual leads. The pooled squared-error comparison spans hours 1–18. Results vary by gauge, model and lead. |
+| Input removal | [Matched retraining results](https://github.com/Mitchel34/agu-hydra-streamflow-correction/blob/main/results/input_removals.csv) | Each comparison uses the same model with all inputs as its baseline. Removing initial soil moisture raised pooled mean squared error by about 61% for the Galax Transformer. |
+| DirectFlow | [Development review](https://github.com/Mitchel34/hydra-directflow/blob/main/docs/primary-development-review.md), [saved-model assessment](https://github.com/Mitchel34/hydra-directflow/blob/main/reports/assessment-firstpass-v1/README.md), [peak diagnostics](https://github.com/Mitchel34/hydra-directflow/blob/main/reports/assessment-event-diagnostics-v1/README.md) | The models forecast flow directly at hours 1–18. Matches with the national forecast cover hours 1–16. The later assessment and peak diagnostics supersede earlier descriptions of work still pending. |
+| NextGen | [Reforecast software](https://github.com/Mitchel34/nextgen-reforecast-software) | Engineering tests cover planning, data provenance and a limited diagnostic run. Forecast skill and campaign speedup remain separate questions. |
+| AGU26 workshop | [Session record](https://studio.m-anage.com/agu/agu26/meetingapp.cgi/Session/280856), [notebooks](https://github.com/Mitchel34/agu26-colab) | Credit both facilitators. The exercise illustrates checking the origin and availability of data before accepting an AI edit. No measured learning gain is claimed. |
+| Harmony | [Public engineering demo](https://github.com/Mitchel34/coinbase-pulse-trader-showcase) | Synthetic inputs demonstrate approval controls, deterministic replay and log integrity. The demo supplies no financial performance or live-execution evidence. |
+| Education | [Résumé](https://mitchelcarson.com/resume), [coursework](https://mitchelcarson.com/coursework) | Distinguish the calculated UT GPA, completed courses, planned courses and expected graduation. Exclude individual grades and personal records. |
 
-Run `npm test`, `npm run lint`, `npx tsc --noEmit`, and `npm run build`. With the local server running on port 3005, `npm run test:live-chat` makes nine real provider calls. `CHAT_TEST_URL=https://mitchelcarson.com npm run test:live-chat` checks the production endpoint without sending local credentials. Both forms incur provider usage.
+## Stream and privacy contract
 
-The live cases cover the three public ML systems labs (quantization, batch contracts, and agent replay), GreenSpace, smaller repositories, this website and its prepared/custom paths, a complete project overview, DirectFlow status and coverage, an unsupported-performance follow-up, Harmony autonomy, and AGU dates and program links. Streaming, completion, exact source URLs, and basic natural phrasing are checked automatically. Read the printed answers to assess grounding, clarity, and repeated caveats; keyword checks alone do not establish answer quality.
+The endpoint accepts alternating user and assistant messages beginning and ending with a user question. It limits conversations to 12 messages and 16 KiB, questions to 600 characters and answer text to 1,800 characters. The upstream request has a 25-second deadline and a 420-token output limit.
+
+Responses use server-sent events. The first event supplies related destinations and curated follow-up questions. Text events contain validated segments. A completed answer ends with a single `done` event, including token counts if reported. The response headers identify the answer path and knowledge revision. Errors, premature EOF and invalid frames leave the answer incomplete.
+
+The provider may refer to a selected source by number. The server supplies the exact URL and label from the registry. The browser checks the destination again and removes duplicate links. A published domain alone cannot authorize a new path. The validator checks complete sentences for malformed references, unsupported percentages and specific known misstatements before release. These checks cannot establish the truth of every generated sentence. Human review of live samples still matters.
+
+The production API emits `portfolio.chat` records containing only the outcome, elapsed milliseconds, count of rejected citations and knowledge revision. Compute API fallback rate by dividing fallback outcomes by completed or failed requests, excluding cancellations. Track latency by outcome and sum rejected citations. Browser-only prepared answers do not create server telemetry. No message text or visitor identifier is sent to the application logger. The short-lived rate limiter uses an in-memory visitor key.
+
+## Review and verification
+
+When a public fact changes, update the owning record and date, confirm its exact evidence link, and revise the associated prepared answer and fixture. Run `npm test`, `npm run lint`, `npx tsc --noEmit` and `npm run build`. The [evaluation suite](../tests/chat-evaluation.test.ts) exercises the browser and API contracts offline, including false premises, attribution, contextual tests, untrusted links and private requests. Verify actual browser behavior separately.
+
+The optional live harness defaults to an offline estimate. For example, `npm run test:live-chat -- --case compare` reports the input allowance and output limit. Available cases are `compare`, `followup` and `engineering`. The default target is localhost port 3005. Set `CHAT_TEST_URL=https://mitchelcarson.com` to target production.
+
+Only an explicitly authorized verification should add `--send`. Supply `--input-rate` and `--output-rate` in USD per million tokens for the verified deployment model, plus `--max-usd` for one request. The estimate assumes the target runs the same code revision. The harness sends one POST, never follows redirects and never retries. Track aggregate spend across runs separately. If usage is unavailable, retain the full reservation before considering any further test. Read the printed public sample for attribution, factual scope, natural phrasing and useful links.
