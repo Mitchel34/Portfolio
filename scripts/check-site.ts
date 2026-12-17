@@ -6,6 +6,7 @@ import { chromium, type Browser, type BrowserContext, type Locator, type Page } 
 import { research, sectionCopy, site, work } from "../src/lib/content";
 import { facts } from "../src/lib/facts";
 import { forecast, gauges, methods } from "../src/lib/forecast";
+import { resume as publicResume } from "./resume-data";
 
 const base = new URL(process.env.PORTFOLIO_URL ?? "http://localhost:3000");
 assert(base.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname)
@@ -14,7 +15,7 @@ assert(base.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes
 const resume = "/mitchelcarson_resume.pdf";
 const poster = "/hydra-agu26.pdf";
 const study = "/projects/hydra-temporal";
-const pdfUrl = (path: string) => new URL(path, base).href;
+const localUrl = (path: string) => new URL(path, base).href;
 
 async function localOnly(context: BrowserContext) {
   const errors: string[] = [];
@@ -50,7 +51,12 @@ async function localOnly(context: BrowserContext) {
       if (response.headers()["content-type"] !== "application/pdf" || !expected.equals(await response.body())) {
         errors.push("Incorrect type or bytes for " + url.pathname);
       }
-      if (request.resourceType() === "document") embedded.add(url.pathname);
+      if (url.pathname === resume && !response.headers()["content-disposition"]?.startsWith("inline")) {
+        errors.push("Résumé is missing inline PDF disposition");
+      }
+      if (request.isNavigationRequest() && (url.pathname === poster || request.frame().parentFrame())) {
+        embedded.add(url.pathname);
+      }
     }
     await route.fulfill({ response });
   });
@@ -91,6 +97,9 @@ async function checkChart(page: Page, compact = false) {
     }
   }
   if (!compact) {
+    // Pin the counterexample independently of dropdown order.
+    await river.selectOption("Sugar Grove");
+    await model.selectOption("Transformer");
     await chart.locator("summary").click();
     const rows = chart.getByRole("table").locator("tbody tr");
     assert.equal(await rows.count(), 18);
@@ -132,31 +141,35 @@ async function check(browser: Browser, mobile: boolean) {
     const activate = (el: Locator) => mobile ? el.tap() : el.click();
 
     async function landed(path: string, title: string) {
-      await page.waitForURL(new URL(path, base).href);
+      await page.waitForURL(localUrl(path));
       await menu.waitFor({ state: "hidden" });
       await main.getByRole("heading", { level: 1, name: title, exact: true }).waitFor();
       await page.evaluate(() => document.fonts.ready);
       // Never scroll the destination ourselves. An existing element may still be behind the fixed bar.
-      await page.waitForFunction(() => {
+      await page.waitForFunction(async () => {
         const bar = document.querySelector("body > header")!.getBoundingClientRect();
         // Router history updates can set the fragment without matching CSS :target.
         const target = location.hash ? document.getElementById(location.hash.slice(1)) : document.querySelector("main h1");
-        const heading = target?.querySelector("h2, h3") ?? target;
-        return target && target.getBoundingClientRect().top >= bar.bottom - 1
-          && (!location.hash || target.getBoundingClientRect().top < bar.bottom + 24)
-          && heading!.getBoundingClientRect().bottom <= innerHeight;
+        if (!target) return false;
+        const heading = target.querySelector("h2, h3") ?? target;
+        const top = target.getBoundingClientRect().top;
+        if (top < bar.bottom - 1 || heading.getBoundingClientRect().bottom > innerHeight) return false;
+        // A smooth scroll can briefly pass through the correct position.
+        await new Promise(requestAnimationFrame);
+        return top === target.getBoundingClientRect().top;
       });
       const state = await page.evaluate(() => ({
         path: location.pathname,
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         ids: [...document.querySelectorAll("[id]")].map(el => el.id),
         hrefs: [...document.links].map(a => a.href),
-        text: [document.body.innerText, ...[...document.querySelectorAll('script[type="application/ld+json"]')]
-          .map(el => el.textContent)].join("\n"),
+        text: [document.body.innerText, ...Array.from(document.querySelectorAll('script[type="application/ld+json"]'),
+          el => el.textContent)].join("\n"),
       }));
       assert(state.overflow <= 1, "Page overflows horizontally at " + path);
       // Never print a suspect string in the logs.
-      assert(!/\/Users\/|file:\/|\bactive TS\/SCI|\b\d{3}[-. )]{1,2}\d{3}[-. ]\d{4}\b/i.test(state.text), "Review public copy at " + path);
+      const privateCopy = /\/Users\/|file:\/|tel:|active TS\/SCI|\b\d{3}[-. )]{0,2}\d{3}[-. ]?\d{4}\b/i;
+      assert(!privateCopy.test(state.text), "Review public copy at " + path);
       targets.add(state.path);
       for (const id of state.ids) targets.add(state.path + "#" + id);
       for (const href of state.hrefs) {
@@ -198,11 +211,14 @@ async function check(browser: Browser, mobile: boolean) {
     await landed(study + "#results", "HYDRA");
     await navigate("About", "/about", site.tagline);
     await navigate("Résumé", "/resume", site.name);
-    for (const name of ["HYDRA", "Ari Integrated Holdings", "USAA", "United States Air Force"]) {
-      await main.locator("#experience").getByRole("heading", { name, exact: true }).waitFor();
+    for (const { title, subtitle, dates } of publicResume.experience) {
+      const entry = main.locator("#experience article").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+      const copy = await entry.innerText();
+      assert(copy.includes(subtitle) && copy.includes(dates), "Review role or dates for " + title);
     }
+    const resumeText = await main.innerText();
     for (const text of [facts.clearance, facts.ut.gpa, facts.ut.gpaStatus, facts.ut.graduation, facts.appStateGpa]) {
-      assert((await main.innerText()).includes(text), "Missing résumé fact " + text);
+      assert(resumeText.includes(text), "Missing résumé fact " + text);
     }
     await downloadResume(page, "Download résumé", pdfs.get(resume)!);
     assert.equal(await main.getByRole("link", { name: "Open PDF" }).getAttribute("href"), resume);
@@ -212,7 +228,7 @@ async function check(browser: Browser, mobile: boolean) {
     await frame.waitFor();
     const previewFrame = await (await frame.elementHandle()).contentFrame();
     assert(previewFrame);
-    await previewFrame.waitForURL(pdfUrl(resume) + "#view=FitH");
+    await previewFrame.waitForURL(localUrl(resume) + "#view=FitH");
     assert(embedded.has(resume), "Résumé preview did not load the public PDF");
     if (mobile) await navigate("Coursework", "/coursework", "Graduate coursework");
     else {
@@ -229,7 +245,7 @@ async function check(browser: Browser, mobile: boolean) {
     assert.equal(await preview.getAttribute("href"), poster);
     await preview.locator("img").evaluate((img: HTMLImageElement) => img.decode());
     await activate(preview);
-    await page.waitForURL(pdfUrl(poster));
+    await page.waitForURL(localUrl(poster));
     assert(embedded.has(poster), "Poster did not open the public PDF");
 
     assert.deepEqual([...links].filter(link => !targets.has(link)), [], "Broken internal links");
