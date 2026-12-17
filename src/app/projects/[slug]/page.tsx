@@ -1,200 +1,119 @@
 import type { Metadata } from "next";
+import { ArrowRight, FileText } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { BreadcrumbJsonLd } from "@/components/BreadcrumbJsonLd";
-import { KeywordLine } from "@/components/KeywordLine";
+import { ForecastChart } from "@/components/ForecastChart";
 import { PageHeader } from "@/components/PageHeader";
+import { ProjectArtwork } from "@/components/ProjectArtwork";
 import { SchemaScript } from "@/components/SchemaScript";
 import { SectionFrame } from "@/components/SectionFrame";
-import { StatusLabel } from "@/components/StatusLabel";
 import { TextLink } from "@/components/TextLink";
-import { buttonClass } from "@/components/ui/Button";
-import {
-  getProjectBySlug,
-  getProjectRepositoryUrl,
-  projectEvidenceStatus,
-  projects,
-  site,
-  evidenceWord,
-} from "@/lib/content";
+import { getProjectBySlug, projects, site, type Project } from "@/lib/content";
+import { facts } from "@/lib/facts";
 import { absoluteUrl, createPageMetadata } from "@/lib/seo";
 
-type ProjectCaseStudyPageProps = {
-  params: Promise<{ slug: string }>;
-};
-
-function getProjectSchema(slug: string) {
-  const project = getProjectBySlug(slug);
-  if (!project) return null;
-
-  const canonical = absoluteUrl(`/projects/${project.slug}`);
-  const repository = getProjectRepositoryUrl(project);
-
-  if (repository) {
-    return {
-      "@context": "https://schema.org",
-      "@type": "SoftwareSourceCode",
-      name: project.title,
-      description: `${project.problem} ${project.impact}`,
-      url: canonical,
-      author: {
-        "@type": "Person",
-        name: site.name,
-        url: site.url,
-      },
-      codeRepository: repository,
-      programmingLanguage: project.stack.join(", "),
-      keywords: project.stack.join(", "),
-    };
-  }
-
-  return {
-    "@context": "https://schema.org",
-    "@type": "CreativeWork",
-    name: project.title,
-    description: `${project.problem} ${project.impact}`,
-    url: canonical,
-    author: {
-      "@type": "Person",
-      name: site.name,
-      url: site.url,
-    },
-    keywords: project.stack.join(", "),
-  };
-}
+type Props = { params: Promise<{ slug: string }> };
 
 export function generateStaticParams() {
-  return projects.map((project) => ({ slug: project.slug }));
+  return projects.map(({ slug }) => ({ slug }));
 }
 
-export async function generateMetadata({ params }: ProjectCaseStudyPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const project = getProjectBySlug(slug);
-
-  if (!project) {
-    return createPageMetadata({
-      title: "Project",
-      description: "Project case study",
-      pathname: `/projects/${slug}`,
-      type: "article",
-    });
-  }
-
+  if (!project) notFound();
   return createPageMetadata({
-    title: `${project.title} Case Study`,
-    description: `${project.problem} ${project.impact}`,
-    pathname: `/projects/${project.slug}`,
-    keywords: [...project.stack, "project case study", "AI engineering"],
+    title: project.title + " case study",
+    description: project.summary,
+    pathname: "/projects/" + slug,
+    keywords: [...project.stack, "engineering case study"],
     type: "article",
   });
 }
 
-function CaseStudyGroup({ number, title, items }: { number: number; title: string; items: string[] }) {
+function Paragraphs({ lines }: { lines: string[] }) {
+  return lines.map(line => <p key={line}>{line}</p>);
+}
+
+function Results({ project }: { project: Project }) {
+  const isHydra = project.slug === "hydra-temporal";
   return (
-    <section className="border-t border-border pt-6">
-      <h3 className="flex gap-3 font-serif text-title text-foreground">
-        <span className="mono-label pt-2 text-primary">{String(number).padStart(2, "0")}</span>
-        {title}
-      </h3>
-      <ol className="mt-3 list-decimal space-y-2 pl-5 text-body-sm text-foreground marker:font-mono marker:text-muted-foreground">
-        {items.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ol>
-    </section>
+    <SectionFrame id="results" label={isHydra ? "Three gauges" : "Outcome"}
+      title={isHydra ? "The same model can help one river and hurt another" :
+        project.slug === "harmony" ? "Testing the decision log" : "Less time troubleshooting"}>
+      <div className="reading">
+        <Paragraphs lines={project.results} />
+        {isHydra && <>
+          <p>Compare the original National Water Model forecast with a local correction. Each point shows mean absolute error in cubic meters per second. For each neural network, we averaged the scores over three training seeds.</p>
+          <ForecastChart />
+          <p>All three models beat NWM on this measure at hours {facts.hydra.lowerMaeHours.jefferson} in Jefferson and {facts.hydra.lowerMaeHours.galax} in Galax. At Sugar Grove, the three never all beat NWM at the same lead time.</p>
+        </>}
+      </div>
+    </SectionFrame>
   );
 }
 
-export default async function ProjectCaseStudyPage({ params }: ProjectCaseStudyPageProps) {
+export default async function ProjectCaseStudyPage({ params }: Props) {
   const { slug } = await params;
   const project = getProjectBySlug(slug);
+  if (!project) notFound();
 
-  if (!project) {
-    notFound();
-  }
-
-  const schema = getProjectSchema(slug);
-  const isActiveDevelopment = project.status === "Active Development";
-  const projectLinks = project.links ?? [];
-
-  const caseStudyGroups: Array<{ title: string; items: string[] }> = [
-    { title: isActiveDevelopment ? "Project Goals" : "Technical Approach", items: project.approach },
-    { title: "Architecture Decisions", items: project.caseStudy.architecture },
-    {
-      title: isActiveDevelopment ? "Evaluation Methodology" : "Reliability and Evaluation",
-      items: project.caseStudy.reliability,
-    },
-    { title: "Delivery and Operations", items: project.caseStudy.delivery },
-    { title: isActiveDevelopment ? "Current Scope" : "Results", items: project.results },
-    { title: isActiveDevelopment ? "Design Principles" : "What I Learned", items: project.learnings },
-  ];
-
+  const isHydra = slug === "hydra-temporal";
+  const { architecture, delivery, reliability } = project.caseStudy;
+  const next = projects[(projects.indexOf(project) + 1) % projects.length];
   return (
-    <>
-      <BreadcrumbJsonLd
-        items={[
-          { name: "Home", href: "/" },
-          { name: "Projects", href: "/projects" },
-          { name: project.title, href: `/projects/${project.slug}` },
-        ]}
-      />
-      {schema ? <SchemaScript data={schema} /> : null}
-
-      <div className="pb-20">
-        <PageHeader
-          label={`${evidenceWord[projectEvidenceStatus(project.status)]} · Case study`}
-          title={project.title}
-          lede={project.subtitle}
-          ledeStyle="italic"
-          meta={
-            <>
-              <StatusLabel status={projectEvidenceStatus(project.status)} />
-              <KeywordLine items={project.stack} />
-            </>
-          }
-          actions={
-            projectLinks.length > 0
-              ? projectLinks.map((link) => (
-                  <TextLink key={link.href} href={link.href}>
-                    {link.label}
-                  </TextLink>
-                ))
-              : undefined
-          }
-        />
-
-        <SectionFrame
-          rule="none"
-          label="Summary"
-          title="The problem, and where it stands"
-        >
-          <div>
-            <p className="mono-label text-muted-foreground">Problem</p>
-            <p className="mt-2 max-w-[65ch] text-body text-foreground">{project.problem}</p>
+    <div>
+      <BreadcrumbJsonLd items={[{ name: "Home", href: "/" }, { name: "Projects", href: "/projects" },
+        { name: project.title, href: "/projects/" + slug }]} />
+      <SchemaScript data={{
+        "@context": "https://schema.org", "@type": "Article",
+        headline: project.title + " · " + project.subtitle, description: project.summary,
+        author: { "@type": "Person", name: site.name, url: site.url },
+        url: absoluteUrl("/projects/" + slug), keywords: project.stack.join(", "),
+        ...(isHydra ? { citation: [facts.hydra.code, absoluteUrl(facts.poster.pdf)] } : {}),
+      }} />
+      <PageHeader label={isHydra ? "Research · AGU26" : "Engineering case study"} title={project.title}
+        lede={project.subtitle} aside={<ProjectArtwork slug={slug} />}
+        actions={<>
+          <a href="#results" className="action action-primary">{isHydra ? "Explore results" : "See the outcome"}<ArrowRight size={16} aria-hidden="true" /></a>
+          {isHydra && <><a href={facts.poster.pdf} className="action action-outline"><FileText size={16} aria-hidden="true" />Poster (PDF)</a>
+            <TextLink href={facts.hydra.code}>Study code</TextLink></>}
+        </>} />
+      <SectionFrame label="The problem" title={isHydra ? "A national forecast at a local gauge" :
+        slug === "harmony" ? "Who can approve a decision?" : "When two names disagree"}>
+        <div className="reading">
+          <p className="text-lede">{project.problem}</p>
+          <h3>My contribution</h3>
+          <p>{project.impact}</p>
+          <p className="project-tools">{project.stack.join(" · ")}</p>
+        </div>
+      </SectionFrame>
+      <SectionFrame label="Approach" title={isHydra ? "Learning the forecast error" :
+        slug === "harmony" ? "A traceable sequence of decisions" : "A side-by-side comparison"}>
+        <div className="reading">
+          <Paragraphs lines={project.approach} />
+          <details>
+            <summary>{isHydra ? "Model inputs and evaluation" : "Implementation and testing"}</summary>
+            <Paragraphs lines={[...architecture, ...reliability]} />
+          </details>
+        </div>
+      </SectionFrame>
+      <Results project={project} />
+      <SectionFrame label={isHydra ? "Interpretation" : "Reflection"} title={isHydra ? "Where the evidence stops" : "What I learned"}>
+        <div className="reading">
+          <Paragraphs lines={project.learnings} />
+          {isHydra && <p>We evaluated archived forecasts from {facts.hydra.period}. Some storms affected multiple gauges. We could not confirm that every input would have been available at forecast time.</p>}
+          <Paragraphs lines={delivery} />
+          <div className="link-row">
+            {project.links?.map(link => <TextLink key={link.href} href={link.href} external={link.href.endsWith(".pdf") || undefined}>{link.label}</TextLink>)}
           </div>
-          <div className="mt-6">
-            <p className="mono-label text-muted-foreground">{isActiveDevelopment || project.status === "Active" ? "Where it stands" : "Impact"}</p>
-            <p className="mt-2 max-w-[65ch] text-body text-foreground">
-              {project.impact}
-            </p>
-          </div>
-        </SectionFrame>
-
-        <SectionFrame label="Case study" title="How it was built">
-          <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
-            {caseStudyGroups.map((group, index) => (
-              <CaseStudyGroup key={group.title} number={index + 1} title={group.title} items={group.items} />
-            ))}
-          </div>
-
-          <div className="mt-12">
-            <Link href="/projects" className={buttonClass("outline")}>
-              All projects
-            </Link>
-          </div>
-        </SectionFrame>
-      </div>
-    </>
+          <Link href={"/projects/" + next.slug} className="action action-outline">
+            Next study · {next.title} <ArrowRight size={17} aria-hidden="true" />
+          </Link>
+        </div>
+      </SectionFrame>
+    </div>
   );
 }

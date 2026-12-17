@@ -1,8 +1,8 @@
 # Career and Portfolio Operating Plan
 
-Updated: 2026-09-04
+> **Historical record, September 2026.** The [current portfolio guide](README.md) and [public facts](src/lib/facts.ts) supersede the website, résumé, research and release details below. The original career planning notes follow.
 
-This is the governing plan for the career work associated with Mitchel Carson's portfolio. It replaces the completed feature-specific implementation plan that previously lived here.
+This was the September plan for the career work associated with Mitchel Carson's portfolio. It replaces the completed feature-specific implementation plan that previously lived here.
 
 ## Objective
 
@@ -14,7 +14,7 @@ Build a coherent career system that connects five activities:
 4. Coordinate career work with the Fall 2026 UT M.S. Artificial Intelligence workload.
 5. Turn current work in HYDRA, AGU, Harmony, and graduate coursework into clear, bounded evidence of applied AI, research, and engineering capability.
 
-## Current implementation status
+## September implementation history
 
 As of 2026-09-24 (narrative refresh branch `claude/relaxed-goodall-qfq8i4`):
 

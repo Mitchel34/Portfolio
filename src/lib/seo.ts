@@ -12,20 +12,21 @@ export const DEFAULT_KEYWORDS = [
   "Machine Learning Engineer",
   "Research Engineer",
   "Air Force veteran",
-  "prior TS/SCI clearance",
   "time-series forecasting",
-  "Transformers",
+  "HYDRA streamflow research",
+  "AGU26",
   "streamflow forecasting",
-  "production machine learning",
+  "applied machine learning",
   "UT Austin M.S. AI",
   "Austin AI engineer",
   "AI research engineer",
   "hydrology machine learning",
   "National Water Model",
   "forecast post-processing",
-  "NextGen streamflow forecasts",
-  "leakage-aware evaluation",
-  "open source research code",
+  "DirectFlow forecasts",
+  "NextGen reforecast software",
+  "forecast evaluation",
+  "public research code",
 ];
 
 export function absoluteUrl(pathname = "/") {
@@ -50,8 +51,9 @@ export function createPageMetadata({
 }: PageMetadataInput): Metadata {
   const canonicalUrl = absoluteUrl(pathname);
   const mergedKeywords = [...new Set([...DEFAULT_KEYWORDS, ...keywords])];
-  const openGraphImageUrl = absoluteUrl("/opengraph-image");
-  const twitterImageUrl = absoluteUrl("/twitter-image");
+  const isCaseStudy = pathname.startsWith("/projects/");
+  const openGraphImageUrl = absoluteUrl(isCaseStudy ? pathname + "/opengraph-image" : "/opengraph-image");
+  const twitterImageUrl = isCaseStudy ? openGraphImageUrl : absoluteUrl("/twitter-image");
 
   return {
     title,
@@ -91,7 +93,7 @@ export const rootMetadata: Metadata = {
     default: `${site.name} | ${site.title}`,
     template: `%s | ${site.name}`,
   },
-  description: site.summary,
+  description: site.metaDescription,
   alternates: {
     canonical: SITE_URL,
   },
@@ -109,7 +111,7 @@ export const rootMetadata: Metadata = {
   },
   openGraph: {
     title: `${site.name} | ${site.title}`,
-    description: site.summary,
+    description: site.metaDescription,
     url: SITE_URL,
     siteName: site.name,
     locale: "en_US",
@@ -126,7 +128,7 @@ export const rootMetadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: `${site.name} | ${site.title}`,
-    description: site.summary,
+    description: site.metaDescription,
     images: [absoluteUrl("/twitter-image")],
   },
   robots: {

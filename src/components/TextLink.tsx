@@ -18,7 +18,7 @@ export const textLinkClass =
 
 /** Inline text link with a trailing glyph: → for internal, ↗ for external. */
 export function TextLink({ href, children, external, className, download }: TextLinkProps) {
-  const isExternal = external ?? /^https?:\/\//.test(href);
+  const isExternal = external ?? (/^https?:\/\//.test(href) || href.endsWith(".pdf"));
   const isMailOrFile = href.startsWith("mailto:") || Boolean(download);
 
   if (isExternal || isMailOrFile) {

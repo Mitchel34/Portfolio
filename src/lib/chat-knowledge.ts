@@ -1,12 +1,16 @@
 import {
   about, coursework, education, experience, focusAreas, harmonyBoundaryNote,
-  openSource, projects, research, sectionCopy, service, site, talks, toolkit, work,
+  openSource, projects, recognition, research, sectionCopy, selectedProjects, service, site, talks, toolkit, work,
 } from "./content";
-import { chatSources } from "./chat";
+import { chatFollowUps, chatSources, getChatSource, studyAnswers, type ChatMessage, type ChatSource } from "./chat";
+import { contactSources, isClearanceQuery, normalizeQuestion, resolveChatTopics, type ChatTopic } from "./chat-topics";
+import { facts } from "./facts";
 
-/** Public, versioned site content only. No runtime filesystem, account, or private-project access. */
+/** Audit view of the versioned public snapshot. Only selected records go to the model. */
 export function buildChatProfile() {
   return {
+    revision: facts.revision,
+    reviewedAt: facts.reviewedAt,
     name: site.name,
     title: site.title,
     location: site.location,
@@ -36,6 +40,155 @@ export function buildChatProfile() {
     research,
     harmonyBoundaryNote,
     talks,
+    recognition,
+    selectedProjects,
     sources: chatSources,
+  };
+}
+
+type TopicRecord = { evidence: unknown; hrefs: string[] };
+const direct = research.directFlow;
+const { hydra, poster, workshop } = facts;
+
+function caseStudy(href: string) {
+  return projects.find((project) => `/projects/${project.slug}` === href);
+}
+
+function topicRecord(topic: ChatTopic, query: string): TopicRecord {
+  const code = /\b(?:code|github|repo|repository|implementation|source|demo)\b/.test(query);
+  switch (topic) {
+    case "hydra": {
+      const results = /(?:scores?|measure|error|perform|results?|improv|\bmae\b|gauge|benchmark|skill|lead[- ]time|18[ -]?h)/.test(query);
+      const study = caseStudy(work.hydra.href);
+      const soil = /soil|ablat|input remov|without|61%/.test(query);
+      const aggregate = /pooled|squared error|\bmse\b/.test(query);
+      return {
+        evidence: {
+          study: "AGU26 local residual correction",
+          status: research.status,
+          authors: poster.authors,
+          contribution: study?.impact,
+          stack: study?.stack,
+          method: research.architecture,
+          evaluation: research.evaluation,
+          byLead: studyAnswers.leads,
+          ...(soil && { soilRemoval: studyAnswers.soil }),
+          ...(aggregate && { pooledComparison: studyAnswers.pooled }),
+          removals: study?.approach,
+          limitations: [...research.constraints, research.scopeNote],
+          related: "DirectFlow predicts discharge independently. NextGen is reforecast software.",
+        },
+        hrefs: soil ? [hydra.inputRemovals, hydra.methods]
+          : aggregate ? [hydra.code, hydra.study]
+          : code ? [hydra.code, work.hydra.href]
+          : results ? [hydra.scores, "/projects/hydra-temporal#results", hydra.study]
+          : /\bcase study\b/.test(query) ? [work.hydra.href, "/research"]
+          : [work.hydra.href, "/research", hydra.code],
+      };
+    }
+    case "directflow":
+      return {
+        evidence: { ...direct, measured: studyAnswers.directResults, stages: studyAnswers.directModels, jointInputs: studyAnswers.directSoil, status: "Saved checkpoints evaluated. Scientific review continues." },
+        hrefs: code ? [direct.href, direct.assessmentHref]
+          : /soil|ablat|development|fits|180/.test(query) ? [facts.directFlow.development, direct.assessmentHref]
+          : [direct.assessmentHref, direct.peaksHref, facts.directFlow.development, "/research"],
+      };
+    case "nextgen":
+      return { evidence: research.nextGenSoftware, hrefs: [research.nextGenSoftware.href] };
+    case "poster":
+      return {
+        evidence: { ...poster, presentation: talks.find((talk) => talk.kind === "Poster"), results: research.evaluation, limits: research.scopeNote },
+        hrefs: /program|conference|dates?/.test(query)
+          ? [poster.url, poster.pdf] : [poster.pdf, poster.url, "/research#agu26-poster"],
+      };
+    case "workshop": {
+      const session = talks.find((talk) => talk.kind === "Workshop");
+      return {
+        evidence: { ...workshop, session, impact: "No measured learning gains are documented." },
+        hrefs: /program|conference|dates?/.test(query)
+          ? [workshop.url, "/research#agu26-workshop"] : ["/research#agu26-workshop", ...(session?.links ?? []).map((link) => link.href)],
+      };
+    }
+    case "fellowship":
+      return { evidence: recognition, hrefs: ["/research#recognition", recognition[0].href] };
+    case "writing":
+      return { evidence: talks.filter((talk) => talk.kind === "Manuscript" || talk.kind === "Thesis"), hrefs: ["/research"] };
+    case "usaa":
+      return { evidence: { project: caseStudy(work.usaa.href), role: experience.find((item) => item.org.includes("USAA")) }, hrefs: [work.usaa.href] };
+    case "harmony": {
+      const project = caseStudy(work.harmony.href);
+      const demos = project?.links?.map((link) => link.href) ?? [];
+      return {
+        evidence: { project, role: experience.find((item) => item.org.includes("Ari Integrated")), limits: harmonyBoundaryNote },
+        hrefs: code ? [...demos, work.harmony.href] : [work.harmony.href],
+      };
+    }
+    case "greenspace":
+      return { evidence: work.greenspace, hrefs: [work.greenspace.href] };
+    case "chronos":
+    case "y86": {
+      const project = selectedProjects.find((entry) => (entry.title + entry.description).toLowerCase().includes(topic));
+      return { evidence: project, hrefs: project?.href ? [project.href, "/resume"] : ["/resume"] };
+    }
+    case "service":
+      return {
+        evidence: { record: service.record, duties: service.duties, stats: service.stats, lessons: service.lessons },
+        hrefs: isClearanceQuery(query) ? ["/resume", "/#service"] : ["/#service", "/about"],
+      };
+    case "education":
+      return { evidence: { education, coursework }, hrefs: ["/coursework", "/resume"] };
+    case "contact":
+      return {
+        evidence: { opportunities: sectionCopy.contact.lede, location: site.location, publicEmail: site.email, timezone: site.timezone, skills: focusAreas },
+        hrefs: contactSources(query),
+      };
+    case "background":
+      return { evidence: { biography: about.summary, workingStyle: about.values }, hrefs: ["/about", "/resume"] };
+    case "skills":
+      return { evidence: { toolkit, focusAreas }, hrefs: ["/resume", "/projects"] };
+    case "overview":
+    case "repositories":
+      return {
+        evidence: {
+          ...(topic === "overview" && {
+            projects: projects.map(({ title, summary }) => ({ title, summary })),
+            client: work.greenspace,
+            selectedProjects,
+          }),
+          repositories: openSource.map(({ name, what }) => ({ name, what })),
+        },
+        hrefs: topic === "overview" ? ["/projects", "/projects#open-source"] : ["/projects#open-source", site.github],
+      };
+    default: {
+      const repo = openSource.find((entry) => `repo:${entry.name}` === topic);
+      return { evidence: repo, hrefs: repo ? [repo.url, ...(repo.evidence ?? []).map((link) => link.href)] : [] };
+    }
+  }
+}
+
+/** One primary destination per subject before any secondary links. */
+function collectSources(records: TopicRecord[]): ChatSource[] {
+  const rounds = Math.max(...records.map((record) => record.hrefs.length));
+  const hrefs = Array.from({ length: rounds }, (_, index) => records.map((record) => record.hrefs[index])).flat();
+  return [...new Set(hrefs)].flatMap((href) => {
+    const source = href && getChatSource(href);
+    return source ? [source] : [];
+  }).slice(0, 4);
+}
+
+export function retrieveChatContext(messages: readonly ChatMessage[]) {
+  const query = normalizeQuestion(messages.at(-1)?.content ?? "");
+  const topics = resolveChatTopics(messages).slice(0, 4);
+  const records = topics.map((topic) => topicRecord(topic, query));
+  if (!records.length) {
+    records.push({ evidence: { introduction: site.summary, focusAreas }, hrefs: ["/projects", "/about"] });
+  }
+  return {
+    revision: facts.revision,
+    reviewedAt: facts.reviewedAt,
+    topics,
+    records: records.map(({ evidence }) => evidence),
+    sources: collectSources(records),
+    suggestions: chatFollowUps(topics),
   };
 }

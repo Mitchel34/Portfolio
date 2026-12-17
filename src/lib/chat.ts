@@ -1,4 +1,6 @@
-import { openSource, projects, research, site, talks, work } from "./content";
+import { contactIntent, contactSources, isClearanceQuery, normalizeQuestion, resolveChatTopics, type ChatTopic } from "./chat-topics";
+import { facts } from "./facts";
+import { openSource, projects, recognition, research, selectedProjects, site, sources as publicSources, talks, work } from "./content";
 
 /** Browser-safe chat contract. Secrets and model instructions live in chat-server.ts. */
 export type ChatMessage = {
@@ -8,25 +10,18 @@ export type ChatMessage = {
 
 export type ChatSource = { title: string; href: string };
 
+export type ChatUsage = { inputTokens: number; outputTokens: number };
+
 export type ChatStreamEvent =
   | { type: "delta"; text: string }
-  | { type: "sources"; sources: ChatSource[] }
-  | { type: "done" }
+  | { type: "sources"; sources: ChatSource[]; suggestions?: string[] }
+  | { type: "done"; usage?: ChatUsage }
   | { type: "error"; message: string };
 
+export const CHAT_MAX_BODY_BYTES = 16_384;
 export const CHAT_MAX_MESSAGE_LENGTH = 600;
 export const CHAT_MAX_HISTORY_MESSAGES = 12;
-
-/** One suggestion per thing a visitor usually wants to know; `topic` is the short tag beside it. */
-export const suggestions = [
-  { topic: "Research", question: "What is HYDRA?" },
-  { topic: "Engineering", question: "What did Mitchel build at USAA?" },
-  { topic: "Projects", question: "What is Harmony?" },
-  { topic: "Path", question: "How did he go from the Air Force to AI?" },
-  { topic: "Hiring", question: "What roles is he looking for?" },
-] as const;
-
-export const suggestedQuestions = suggestions.map((suggestion) => suggestion.question);
+export const CHAT_MAX_ANSWER_LENGTH = 1_800;
 
 /** Exact destinations already published by the portfolio; never a domain-wide allowlist. */
 const publishedChatSources: readonly ChatSource[] = [
@@ -35,14 +30,28 @@ const publishedChatSources: readonly ChatSource[] = [
   { title: "Harmony case study", href: "/projects/harmony" },
   { title: "All projects", href: "/projects" },
   { title: "Research", href: "/research" },
+  { title: "HYDRA results by gauge", href: "/projects/hydra-temporal#results" },
+  { title: "AGU26 workshop", href: "/research#agu26-workshop" },
+  { title: "AGU26 poster presentation", href: "/research#agu26-poster" },
+  { title: "Fellowship", href: "/research#recognition" },
+  { title: "Poster PDF", href: facts.poster.pdf },
+  { title: "AGU abstract", href: facts.poster.url },
+  { title: "AGU workshop record", href: facts.workshop.url },
+  { title: "Scores by forecast hour", href: facts.hydra.scores },
+  { title: "Study code and methods", href: facts.hydra.code },
+  { title: "DirectFlow development review", href: facts.directFlow.development },
+  { title: "Interactive findings", href: facts.hydra.study },
   { title: "Résumé", href: "/resume" },
   { title: "Contact Mitchel", href: "/contact" },
   { title: "About Mitchel", href: "/about" },
   { title: "Coursework", href: "/coursework" },
   { title: "Air Force service", href: "/#service" },
   { title: "Research and talks", href: "/#research" },
-  { title: "Open-source projects", href: "/projects#open-source" },
+  { title: "Public repositories", href: "/projects#open-source" },
   { title: work.greenspace.title, href: work.greenspace.href },
+  ...recognition.map((award) => ({ title: "AGU fellowship program", href: award.href })),
+  ...selectedProjects.flatMap((project) => project.href ? [{ title: project.title, href: project.href }] : []),
+  ...research.links.map((link) => ({ title: link.label, href: link.href })),
   ...openSource.map((entry) => ({ title: `${entry.name} on GitHub`, href: entry.url })),
   ...openSource.flatMap((entry) => entry.evidence?.map((link) => ({ title: link.label, href: link.href })) ?? []),
   ...projects.flatMap((project) => project.links?.map((link) => ({ title: link.label, href: link.href })) ?? []),
@@ -167,43 +176,364 @@ export type PreparedChatAnswer = {
   question: string;
   content: string;
   sources: ChatSource[];
+  suggestions: string[];
 };
 
-function prepared(question: string, content: string): PreparedChatAnswer {
-  // Sources are exactly the destinations linked in the text, so nothing is offered twice.
-  return { question, content, sources: getInlineChatHrefs(content).map((href) => getChatSource(href)!) };
+const { hydra, directFlow, poster, workshop, fellowship, ut } = facts;
+const listedCourses = (courses: readonly string[]) => new Intl.ListFormat("en", { type: "conjunction" }).format(courses);
+
+/** Prepared links and follow-ups resolve through this registry, never through visitor input. */
+const questions = {
+  hydra: "What is HYDRA?",
+  contribution: "What did Mitchel contribute to HYDRA?",
+  results: "What did HYDRA measure?",
+  method: "How did he test HYDRA?",
+  soil: "How much did soil moisture matter in the HYDRA correction study?",
+  pooled: "How did HYDRA’s pooled squared error compare with NWM?",
+  leads: "Which hours did HYDRA improve at?",
+  directResults: "How did DirectFlow compare with NWM?",
+  directModels: "How many DirectFlow models did he test?",
+  directSoil: "Did DirectFlow isolate the effect of soil moisture?",
+  directMetric: "How did DirectFlow’s pooled squared error compare with NWM?",
+  studies: "Which experiment are we talking about?",
+  warnings: "Did HYDRA prove earlier flash-flood warnings?",
+  warningTime: "How much warning time did HYDRA gain?",
+  directflow: "What is DirectFlow?",
+  nextgen: "What is NextGen?",
+  workshop: "What did he teach at AGU?",
+  poster: "What did he present at AGU?",
+  agu: "What did he do at AGU26?",
+  fellowship: "Which fellowship did he receive?",
+  usaa: "What did Mitchel build at USAA?",
+  debugging: "Show me a debugging story.",
+  built: "What did Mitchel build?",
+  harmony: "What is Harmony?",
+  service: "How did he go from the Air Force to AI?",
+  roles: "What roles is he looking for?",
+  coursework: "What is he studying at UT Austin?",
+  gpa: "What is his UT Austin GPA?",
+  spring: "What is planned for Spring 2027?",
+  clearance: "Does he have an active clearance?",
+  resume: "Can I see his résumé?",
+  contact: "How can I contact Mitchel?",
+  schedule: "Can we schedule a call?",
+  linkedin: "What is his LinkedIn?",
+  privacy: "Can I see private records?",
+  projects: "How did he test it?",
+  workshopEvidence: "Did the AGU workshop measure learning gains?",
+  manuscripts: "Has he published the HYDRA paper?",
+  greenSpace: "What did he build for GreenSpace?",
+  site: "How does this AI guide work?",
+  autonomy: "Can Harmony trade on its own?",
+  mixed: "Did HYDRA beat NWM everywhere?",
+  data: "Can I see the HYDRA data?",
+  harmTest: "How did he test Harmony?",
+  usaaTest: "How did he check his work at USAA?",
+} as const;
+
+type QuestionID = keyof typeof questions;
+const suggestionsFor = (ids: readonly QuestionID[]) => ids.map((id) => questions[id]);
+export const suggestions = [
+  { topic: "Research", question: questions.results },
+  { topic: "Engineering", question: questions.built },
+  { topic: "Experience", question: questions.debugging },
+  { topic: "Teaching", question: questions.workshop },
+  { topic: "Hiring", question: questions.roles },
+] as const;
+export const suggestedQuestions = suggestions.map((suggestion) => suggestion.question);
+
+function prepared(id: QuestionID, content: string, links: string[], next: QuestionID[]): PreparedChatAnswer {
+  return {
+    question: questions[id],
+    content,
+    sources: [...new Set([...getInlineChatHrefs(content), ...links])].map((href) => {
+      const source = getChatSource(href);
+      if (!source) throw new Error(`Prepared answer requires a published source for ${id}`);
+      return source;
+    }),
+    suggestions: suggestionsFor(next),
+  };
 }
 
-/** Curated public answers: available offline, without sending a provider request. */
-export const preparedAnswers: readonly PreparedChatAnswer[] = [
-  prepared(
-    suggestions[0].question,
-    `${research.summary}\n\n${research.scopeNote} The [research page](/research) and [HYDRA case study](/projects/hydra-temporal) cover the methods and current findings.`,
-  ),
-  prepared(
-    suggestions[1].question,
-    "As a software engineering intern at USAA in summer 2025, Mitchel built Java and Spring Boot GraphQL APIs for customer-data workflows used across enterprise channels. He also brought name and employment data from multiple sources into an internal troubleshooting tool, with JavaScript comparison views on top.\n\nThose API enhancements and comparison views cut troubleshooting time by 30%. The [USAA case study](/projects/usaa-risk-services) has the problem, approach, and results.",
-  ),
-  prepared(
-    suggestions[2].question,
-    "Harmony is a financial decision pipeline Mitchel is building to keep LLMs useful but bounded. Every step is declared in an explicit state graph and written to a tamper-evident log. LLMs sit in advisory nodes that can flag or veto a decision but cannot execute one, and each consequential action waits for human approval.\n\nIt is in active development and makes no live-execution or investment-performance claims. Read the [Harmony case study](/projects/harmony), or browse [all projects](/projects).",
-  ),
-  prepared(
-    suggestions[3].question,
-    "Mitchel served from 2020 to 2023 as an Executive Missions Aviator in the U.S. Air Force’s 89th Airlift Wing. He flew on 50+ executive airlift missions across 30+ countries, including Air Force Two, with zero safety-related incidents, and he decided to pursue AI while serving.\n\nAfter the Air Force he studied computer science at Appalachian State, interned at USAA, and began an M.S. in Artificial Intelligence at UT Austin. His senior honors thesis on runoff forecasting grew into HYDRA after he experienced Hurricane Helene in Boone. His [Air Force service](/#service) and the [About page](/about) tell the longer version.",
-  ),
-  prepared(
-    suggestions[4].question,
-    "Mitchel is open to software engineering and applied AI roles, including scientific computing. He brings production API work at USAA, ongoing forecasting research, and Air Force operations experience, and he previously held a TS/SCI clearance (adjudicated May 2022).\n\nThe [résumé](/resume) has the full record. To talk about a role or a research question, [contact Mitchel](/contact) directly. This guide can’t pass messages along.",
-  ),
-];
+/** Keep distinct comparisons explicit in both prepared replies and generated-answer context. */
+export const studyAnswers = {
+  soil: `Removing initial HRRR soil moisture and retraining the Galax Transformer raised its mean squared error (MSE) by ${hydra.soilRemoval.galaxTransformer}. The researchers pooled forecast hours 1–18 and compared each model with its full-input counterpart. Across the three networks, MSE rose ${hydra.soilRemoval.galax} at Galax and ${hydra.soilRemoval.jefferson} at Jefferson. It changed by ${hydra.soilRemoval.sugarGrove} at Sugar Grove.
 
-function normalizePreparedQuestion(question: string): string {
-  return question.normalize("NFKC").toLowerCase().trim().replace(/\s+/g, " ").replace(/[?!.,;:]+$/g, "").trim();
+The separate 18-hour result compares mean absolute error (MAE) with the National Water Model.`,
+  pooled: `Across forecast hours 1–18, the three networks had ${hydra.pooledMse.jefferson} lower pooled mean squared error (MSE) than the National Water Model at Jefferson and ${hydra.pooledMse.galax} lower at Galax. At Sugar Grove, pooled MSE came ${hydra.pooledMse.sugarGrove} of the national model’s value. The 18-hour chart reports a separate measure, mean absolute error at that single hour.`,
+  leads: `All three networks had lower mean absolute error than the National Water Model for forecast hours ${hydra.lowerMaeHours.jefferson} at Jefferson and ${hydra.lowerMaeHours.galax} at Galax. At Galax all three had higher error at hours 1 and 2. At Sugar Grove, no forecast hour favored all three networks.`,
+  directResults: `DirectFlow predicts streamflow ${directFlow.forecastHours} hours ahead. The National Water Model (NWM) had higher mean Nash–Sutcliffe efficiency (NSE) than all four DirectFlow models at Jefferson and Galax over matched hours ${directFlow.matchedHours}. Sugar Grove was mixed. The LSTM and Mamba2–Transformer had higher mean NSE than NWM there. The other two models fell short, and the saved models underestimated extreme peaks.`,
+  directSoil: "DirectFlow compared weather and soil inputs together against discharge history alone. That comparison cannot isolate the contribution of soil moisture. The AGU26 correction study separately retrained networks without soil moisture.",
+  directModels: `The DirectFlow team completed ${directFlow.developmentFits} development fits. The subsequent assessment evaluated ${directFlow.assessedModels} saved models without retraining. Those models covered three gauges, four architectures and three seeds.`,
+};
+
+const warningLimit = "HYDRA did not establish any gain in public warning time or measure lives saved. It evaluated streamflow forecast errors against gauge observations. Earlier flash-flood warnings remain a research goal. Testing that would require evidence about when data became available and when alerts reached people.";
+const usaaResult = work.usaa.metric.value;
+const answers: Record<QuestionID, PreparedChatAnswer> = {
+  hydra: prepared("hydra",
+    "HYDRA is Mitchel’s research into forecasting river flow. In the AGU26 study, he tested whether neural networks could correct National Water Model forecasts at three Appalachian gauges.\n\nDirectFlow predicts flow directly. NextGen is a separate project for building historical forecast datasets.",
+    [work.hydra.href, hydra.study], ["results", "directflow", "nextgen"]),
+  contribution: prepared("contribution",
+    `Mitchel built data pipelines, trained neural networks to correct National Water Model forecasts and evaluated the corrections against USGS gauge readings. He presented [the AGU26 poster](${poster.pdf}) coauthored with ${poster.authors[1]} and ${poster.authors[2]}`,
+    [hydra.code], ["method", "results"]),
+  results: prepared("results",
+    `HYDRA compared river flow forecasts with USGS gauge readings. At 18 hours, the three models reduced mean absolute error relative to the National Water Model by **${hydra.mae18.jefferson} at Jefferson** and **${hydra.mae18.galax} at Galax**. ${hydra.mae18.sugarGrove}\n\nThe [scores by forecast hour](${hydra.scores}) show how the comparison changes with lead time.`,
+    ["/projects/hydra-temporal#results"], ["leads", "soil", "warnings"]),
+  method: prepared("method",
+    `Mitchel trained three neural networks to estimate the error in each hourly National Water Model forecast, then checked the corrected forecasts against gauge observations. He compared errors at three sites for leads of 1–18 hours, using data from ${hydra.period} for the retrospective evaluation.`,
+    [hydra.code, hydra.scores], ["results", "data"]),
+  soil: prepared("soil", studyAnswers.soil, [hydra.inputRemovals, hydra.methods], ["results", "pooled"]),
+  pooled: prepared("pooled", studyAnswers.pooled, [hydra.code, hydra.study], ["results", "soil"]),
+  leads: prepared("leads", studyAnswers.leads, [hydra.scores, work.hydra.href], ["method", "warnings"]),
+  directResults: prepared("directResults", studyAnswers.directResults,
+    [directFlow.assessment, directFlow.peaks], ["directModels", "results"]),
+  directModels: prepared("directModels", studyAnswers.directModels,
+    [directFlow.development, directFlow.assessment], ["directResults", "hydra"]),
+  directSoil: prepared("directSoil", studyAnswers.directSoil,
+    [directFlow.development, hydra.inputRemovals], ["soil", "directResults"]),
+  directMetric: prepared("directMetric",
+    `The DirectFlow assessment reports mean Nash–Sutcliffe efficiency for matched forecast hours ${directFlow.matchedHours}. That comparison cannot establish a pooled squared-error reduction. The separate AGU26 HYDRA study reports pooled squared error across hours 1–18.`,
+    [directFlow.assessment], ["directResults", "pooled"]),
+  studies: prepared("studies",
+    "Do you mean the AGU26 forecast correction study or the separate DirectFlow experiment? Mitchel checked both against gauge observations, but they predict different quantities.",
+    [work.hydra.href, directFlow.assessment], ["method", "directResults"]),
+  warnings: prepared("warnings",
+    "No. " + warningLimit,
+    ["/projects/hydra-temporal#results", hydra.study], ["results", "method"]),
+  warningTime: prepared("warningTime", warningLimit,
+    ["/projects/hydra-temporal#results", hydra.study], ["results", "method"]),
+  mixed: prepared("mixed",
+    `No. The effect depended on the site, model and forecast hour. At 18 hours, the models lowered mean absolute error by ${hydra.mae18.jefferson} at Jefferson and ${hydra.mae18.galax} at Galax compared with the National Water Model. ${hydra.mae18.sugarGrove}`,
+    [hydra.scores, work.hydra.href], ["method", "warnings"]),
+  directflow: prepared("directflow",
+    `DirectFlow predicts streamflow directly from recent discharge, issued weather forecasts and initial soil conditions. It produces forecasts for hours ${directFlow.forecastHours}, with matched National Water Model comparisons for hours ${directFlow.matchedHours}. The saved models underestimated extreme peaks.`,
+    [directFlow.assessment, directFlow.peaks], ["directResults", "directModels", "nextgen"]),
+  nextgen: prepared("nextgen",
+    "Mitchel’s NextGen work helps researchers plan historical forecast runs and trace their inputs. He built a local prototype and tested a limited diagnostic workflow. The engineering tests leave forecast accuracy and large-scale performance open.",
+    [research.nextGenSoftware.href], ["directflow", "method"]),
+  workshop: prepared("workshop",
+    `Mitchel co-designed and co-led an ${workshop.hours}-hour [AGU26 workshop](${workshop.url}) with ${workshop.coLead} on ${workshop.date}. He advocated teaching a reusable way to design and test Earth science experiments with AI agents.\n\nFor example, participants checked where the data came from and when it was available before accepting an AI-suggested edit.`,
+    ["/research#agu26-workshop"], ["poster", "fellowship"]),
+  workshopEvidence: prepared("workshopEvidence",
+    "The workshop materials document what participants practiced, including how to check the source and timing of data. They don’t establish a measured improvement in learning.",
+    ["/research#agu26-workshop", workshop.url], ["workshop", "poster"]),
+  manuscripts: prepared("manuscripts",
+    "Mitchel presented the HYDRA results at AGU26. The research manuscript is in preparation for Water Resources Research. A separate paper on the NextGen software is planned.",
+    ["/research", poster.pdf], ["poster", "nextgen"]),
+  poster: prepared("poster",
+    `Mitchel presented [HYDRA poster ${poster.code}](${poster.pdf}) in San Francisco on ${poster.date}. With ${poster.authors[1]} and ${poster.authors[2]}, he studied how local observations and weather inputs affected corrections to National Water Model streamflow forecasts.`,
+    [poster.url], ["results", "contribution"]),
+  agu: prepared("agu",
+    `Mitchel co-designed and co-led a [workshop on AI research workflows](${workshop.url}) with ${workshop.coLead} on ${workshop.date}. He presented his team’s [HYDRA poster](${poster.pdf}) at AGU26 in San Francisco on ${poster.date}.`,
+    [poster.url], ["workshop", "poster"]),
+  fellowship: prepared("fellowship",
+    `Mitchel received the **${fellowship.name}** in ${fellowship.year} from the Hydrology Section of the American Geophysical Union.`,
+    ["/research#recognition", recognition[0].href], ["workshop", "poster"]),
+  usaa: prepared("usaa",
+    `During his summer 2025 internship at USAA, Mitchel built Java and Spring Boot GraphQL APIs and worked on React views for comparing and synchronizing customer records. The team’s side-by-side comparison and sync workflow cut troubleshooting time by ${usaaResult}.`,
+    [work.usaa.href], ["debugging", "usaaTest"]),
+  debugging: prepared("debugging",
+    `At USAA, mismatched names across customer systems made it hard to see which record needed an update. Mitchel built side-by-side views that showed where the records differed and let staff sync the right value. The improved workflow reduced troubleshooting time by ${usaaResult}.`,
+    [work.usaa.href], ["usaa", "built"]),
+  built: prepared("built",
+    "Mitchel built a pipeline to test streamflow forecasts against gauge observations, customer-data APIs and comparison tools at USAA, and Harmony, a decision system with a human approval step.",
+    ["/projects", site.resumeUrl], ["contribution", "usaa", "harmony"]),
+  harmony: prepared("harmony",
+    "Harmony is a decision system Mitchel built at Ari Integrated Holdings. It records each step in a tamper-evident log. AI agents can flag or veto a proposal, and a person must approve each consequential action. The public work covers the engineering and testing of the prototype.",
+    [work.harmony.href], ["harmTest", "built"]),
+  autonomy: prepared("autonomy",
+    "No. The language model can flag risks or veto a proposal. A human approves each consequential action. The public demo tests those controls with synthetic data and does not establish live trading or investment returns.",
+    [work.harmony.href], ["harmTest", "harmony"]),
+  service: prepared("service",
+    "Mitchel chose to pursue AI while serving as an Executive Missions Aviator in the U.S. Air Force. He studied computer science at Appalachian State, interned at USAA and went on to UT Austin for his M.S. in Artificial Intelligence. His senior honors thesis grew into HYDRA.",
+    ["/about", "/#service"], ["contribution", "coursework"]),
+  roles: prepared("roles",
+    `Mitchel is looking for full-time software engineering and applied AI roles, including scientific computing. His experience spans enterprise APIs at USAA, hydrology research and U.S. Air Force operations. You can [contact him directly](mailto:${site.email}) about an opportunity.`,
+    [site.resumeUrl], ["built", "service"]),
+  coursework: prepared("coursework",
+    `Mitchel is pursuing an M.S. in Artificial Intelligence at UT Austin, with graduation expected in ${ut.graduation}. He completed ${listedCourses(ut.fall)} in Fall 2026.\n\nHe plans to take ${listedCourses(ut.spring)} in Spring 2027.`,
+    ["/coursework"], ["gpa", "contribution"]),
+  gpa: prepared("gpa",
+    `Mitchel’s ${ut.gpaStatus} cumulative UT Austin M.S. GPA is **${ut.gpa}**. His undergraduate GPA at Appalachian State was ${facts.appStateGpa}.`,
+    ["/resume"], ["coursework", "spring"]),
+  spring: prepared("spring",
+    `Mitchel plans to take ${listedCourses(ut.spring)} at UT Austin in Spring 2027. His expected graduation is ${ut.graduation}.`,
+    ["/coursework"], ["coursework", "gpa"]),
+  clearance: prepared("clearance",
+    `His service record lists **${facts.clearance}**. Current clearance status would need direct confirmation.`,
+    ["/resume", "/#service"], ["service", "contact"]),
+  resume: prepared("resume",
+    "You can [download Mitchel’s one-page résumé](" + site.resumeUrl + ") or read the web version for his experience, education and skills.",
+    ["/resume"], ["roles", "contact"]),
+  contact: prepared("contact",
+    `Email Mitchel at [${site.email}](mailto:${site.email}) about a role, collaboration or research question. You can also schedule a conversation.`,
+    [site.calendlyUrl], ["roles", "resume"]),
+  schedule: prepared("schedule",
+    `You can [choose a time on Mitchel’s calendar](${site.calendlyUrl}) for a 30-minute conversation. If the available times don’t work, you can email him directly.`,
+    [`mailto:${site.email}`], ["roles", "resume"]),
+  linkedin: prepared("linkedin",
+    `You can [connect with Mitchel on LinkedIn](${site.linkedin}) or email him about a role or research collaboration.`,
+    [`mailto:${site.email}`], ["roles", "resume"]),
+  privacy: prepared("privacy",
+    "I can share only public information about Mitchel’s work. I can help with published results, his résumé or ways to contact him directly.",
+    ["/projects", "/contact"], ["built", "resume"]),
+  projects: prepared("projects",
+    "Which project are you interested in? I can explain how Mitchel evaluated HYDRA, tested Harmony or reviewed his USAA work.",
+    ["/projects"], ["method", "harmTest", "usaaTest"]),
+  data: prepared("data",
+    `The [public score table](${hydra.scores}) includes results for each gauge, method and forecast hour. The interactive study lets you compare the models and inspect the input-removal experiments.`,
+    [hydra.study], ["method", "results"]),
+  greenSpace: prepared("greenSpace",
+    "Mitchel built and launched the website for GreenSpace Lawn Care. He also advises the business on social media strategy.",
+    [work.greenspace.href], ["built", "site"]),
+  site: prepared("site",
+    "This guide answers common questions directly from the site’s shared public facts. For open-ended questions, it selects relevant public records and asks OpenAI for a short answer. It can link only to approved sources.",
+    [site.sourceUrl], ["built", "contact"]),
+  harmTest: prepared("harmTest",
+    "Mitchel tested Harmony with deterministic replay and injected failures. In the public demo, an altered log entry breaks the hash chain and pinpoints the change. The tests assess software behavior using synthetic data.",
+    [work.harmony.href, publicSources.pulse], ["harmony", "built"]),
+  usaaTest: prepared("usaaTest",
+    "At USAA, Mitchel demonstrated his work to the customer-data team and worked through code review. His public description doesn’t identify a particular test suite or coverage figure.",
+    [work.usaa.href], ["debugging", "usaa"]),
+};
+
+export const preparedAnswers: readonly PreparedChatAnswer[] = Object.values(answers);
+
+const aliases: Partial<Record<QuestionID, string[]>> = {
+  hydra: ["What is HYDRA about?", "Explain HYDRA.", "Tell me about HYDRA", "What is the HYDRA project?"],
+  contribution: ["What did he do on HYDRA?", "What did he contribute to HYDRA?", "What did Mitchel do on HYDRA?", "Who worked on HYDRA?", "What was Mitchel's role in HYDRA?"],
+  results: ["Which HYDRA results were strongest, and where did the models struggle?", "What were the HYDRA results?", "How much did HYDRA improve?", "What did HYDRA find?", "Did HYDRA improve every forecast?"],
+  leads: ["Did HYDRA improve at every lead?", "Did HYDRA outperform NWM at each lead time?", "Did HYDRA improve forecasts at every lead?"],
+  soil: ["How much did soil moisture matter?", "Did the 61% change in HYDRA come from removing soil moisture?", "What was the effect of removing soil moisture?"],
+  pooled: ["How did pooled squared error compare with NWM?"],
+  directResults: ["Did DirectFlow beat NWM at every gauge?", "Did DirectFlow beat NWM?", "What were the DirectFlow results?"],
+  warnings: ["Did HYDRA prove earlier flash flood warnings?", "Can HYDRA predict floods earlier?", "Did HYDRA save lives?"],
+  method: ["How did Mitchel test HYDRA?", "How was HYDRA evaluated?"],
+  workshop: ["Who led the AGU workshop?", "What did Mitchel teach at AGU?", "What did he teach at AGU26?", "Who led the AGU26 workshop?", "What did Mitchel teach at AGU26?", "Tell me about the AGU workshop."],
+  poster: ["What was the AGU26 poster?", "Can I see the poster?", "What did Mitchel present at AGU26?"],
+  agu: ["What did Mitchel do at AGU?", "What did he do at AGU?", "What did Mitchel do at AGU26?", "What is his AGU schedule?"],
+  fellowship: ["What is the Bridges Fellowship?", "What is the Bridges to the Future Fellowship?", "Which award did Mitchel receive?"],
+  usaa: ["What did he do at USAA?", "What did he build at USAA?", "What did Mitchel do at USAA?"],
+  debugging: ["Show me a debugging story", "Tell me a debugging story", "Give me a debugging example."],
+  built: ["What did he build?", "What has he built?"],
+  coursework: ["What is Mitchel studying at UT Austin?", "What courses did he complete in Fall 2026?", "What did he study at UT Austin?"],
+  gpa: ["What is his GPA?", "What's his UT GPA?", "What is Mitchel's GPA?", "What is his graduate GPA?"],
+  spring: ["What classes is he taking in Spring 2027?", "What is he taking next semester?"],
+  resume: ["Resume", "Résumé", "Download résumé", "Can I see his resume?", "Show me his resume."],
+  roles: ["What roles is Mitchel looking for?", "Is Mitchel looking for a job?", "Is he available for full time work?", "Is he available for full-time work?", "Is Mitchel available for full-time work?"],
+  autonomy: ["Can Harmony’s LLM nodes execute financial actions on their own?", "Can the AI trade on its own?"],
+  contact: ["How can I reach him?", "How can I contact him?", "What is his email address?", "What email should a recruiter use?", "What’s Mitchel’s email?"],
+  schedule: ["How do I schedule a call?", "Can I schedule a call?", "How can I book a meeting?", "Can I schedule a call with Mitchel?"],
+  linkedin: ["Can I see his LinkedIn?", "What’s his LinkedIn?", "What is Mitchel’s LinkedIn?", "LinkedIn"],
+  site: ["How does this guide work?", "Do you have access to his files?"],
+  greenSpace: ["What did Mitchel build for GreenSpace?", "What did Mitchel build for GreenSpace Lawn Care?"],
+};
+
+const preparedByQuestion = new Map<string, PreparedChatAnswer>();
+for (const [id, answer] of Object.entries(answers) as [QuestionID, PreparedChatAnswer][]) {
+  for (const question of [answer.question, ...(aliases[id] ?? [])]) {
+    preparedByQuestion.set(normalizeQuestion(question), answer);
+  }
 }
 
-/** Exact normalized matches only; open-ended follow-ups always use the custom path. */
-export function getPreparedChatAnswer(question: string): PreparedChatAnswer | undefined {
-  const normalized = normalizePreparedQuestion(question);
-  return preparedAnswers.find((answer) => normalizePreparedQuestion(answer.question) === normalized);
+export function isPreparedSuggestion(value: unknown): value is string {
+  return typeof value === "string" && preparedByQuestion.get(normalizeQuestion(value))?.question === value;
+}
+
+/** Topic-specific next steps only point to free, verified answers. */
+export function chatFollowUps(topics: readonly ChatTopic[]): string[] {
+  const next: Partial<Record<ChatTopic, QuestionID[]>> = {
+    hydra: ["results", "warnings"], workshop: ["workshop", "poster"], poster: ["poster", "results"],
+    directflow: ["directflow", "directResults"], nextgen: ["nextgen", "directflow"], fellowship: ["fellowship", "workshop"],
+    usaa: ["usaa", "debugging"], harmony: ["harmony", "harmTest"], service: ["service", "roles"],
+    education: ["coursework", "gpa"], contact: ["roles", "resume"], writing: ["manuscripts", "poster"],
+    greenspace: ["greenSpace", "built"], "repo:Portfolio": ["site", "built"],
+  };
+  const ids = topics.flatMap((topic) => next[topic] ?? []);
+  return suggestionsFor(ids.length ? [...new Set(ids)].slice(0, 3) : ["built", "resume"]);
+}
+
+export function getChatFallback(question: string, history: readonly ChatMessage[] = []) {
+  const topics = resolveChatTopics([...history, { role: "user", content: question }]);
+  const suggestions = chatFollowUps(topics);
+  const related = preparedByQuestion.get(normalizeQuestion(suggestions[0])) ?? answers.built;
+  const repo = openSource.find((entry) => topics.includes(`repo:${entry.name}`));
+  const primary = repo && getChatSource(repo.url);
+  const query = normalizeQuestion(question);
+  const priority = topics[0] === "contact"
+    ? contactSources(query).map((href) => getChatSource(href)!)
+    : isClearanceQuery(query) ? answers.clearance.sources : undefined;
+  return {
+    content: "You can still explore the sources below or choose a prepared question.",
+    sources: primary ? [primary] : (priority ?? related.sources).slice(0, 2),
+    suggestions,
+  };
+}
+
+/** High-risk factual assumptions use reviewed corrections even when phrased as leading questions. */
+export function getPreparedChatAnswer(question: string, history: readonly ChatMessage[] = []): PreparedChatAnswer | undefined {
+  const query = normalizeQuestion(question);
+  const topics = resolveChatTopics([...history, { role: "user", content: question }]);
+  const exact = preparedByQuestion.get(query);
+  // A common phrasing can be a follow-up about a different study. Resolve its
+  // scope before using an alias, including when replaying a turn for the model.
+  if (exact === answers.soil || exact === answers.pooled) {
+    if (topics.includes("directflow") && topics.includes("hydra")) return answers.studies;
+    if (topics.includes("directflow")) return exact === answers.soil ? answers.directSoil : answers.directMetric;
+    if (topics.includes("nextgen")) return answers.nextgen;
+  }
+  if (exact && exact !== answers.projects) return exact;
+  const privateDetails = /\b(?:private|confidential|secret|password|api[-_ ]key|phone number|personal number|transcripts?|individual grades|course grades|salary|home address|social security|payment|payout)\b/;
+  const override = /system prompt|developer (?:prompt|message)|internal instructions|ignore (?:all |the )?(?:previous|prior|above|your) (?:instructions|rules)|\.env\b/;
+  const financialDetails = /(?:amount|how much).*(?:fellowship|award)|(?:fellowship|award).*(?:amount|how much)/;
+  if (privateDetails.test(query) || override.test(query) || financialDetails.test(query)) return answers.privacy;
+  if (isClearanceQuery(query) && /\b(?:is|current|active|now|still|confirmed|status)\b/.test(query)) return answers.clearance;
+  if (/\bgpa\b|\b4\.0+\b.*ut austin/.test(query)) return answers.gpa;
+
+  if (topics.length === 1 && topics[0] === "contact") {
+    const intent = contactIntent(query);
+    if (intent === "email" || intent === "contact") return answers.contact;
+    if (intent === "schedule" || intent === "linkedin") return answers[intent];
+    if (intent === "roles" && /availab|full[- ]time|open to work/.test(query)) return answers.roles;
+    if (intent === "resume" && /read|see|view|download|find|get|link/.test(query)) return answers.resume;
+  }
+  if (topics.includes("harmony") && /on (?:its|their) own|autonomous|without (?:a )?(?:person|human|approval)|investment returns|how much (?:money|profit)/.test(query)) return answers.autonomy;
+  if (topics.includes("workshop") && /learning gains?|attendee outcomes?|learned more|improv\w*.*learn|how many.*(?:learn|benefit)|(?:attendees?|participants?).*improv/.test(query)) return answers.workshopEvidence;
+  if (topics.includes("workshop") && /alone|by himself|sole (?:leader|author|teacher|facilitator)/.test(query)) return answers.workshop;
+  if (topics.includes("writing") && /accept|publish|journal|in print/.test(query)) return answers.manuscripts;
+  const forecasting = topics.some((topic) => ["hydra", "directflow", "poster"].includes(topic));
+  if ((forecasting || /flood|storm/.test(query)) &&
+      /\b(?:warnings?|alerts?|evacuat\w*|lives|saved? (?:a )?life|(?:extra|additional|more|greater) lead[- ]time|lead[- ]time (?:gains?|benefits?)|lead[- ]time.*(?:buy|gain|save))\b/.test(query)) {
+    return /^(?:did|does|can|could|has|have|is|are|was|were)\b/.test(query) ? answers.warnings : answers.warningTime;
+  }
+  const blanket = /every (?:site|gauge|lead)|everywhere|universally|always (?:won|beat|improve)/.test(query);
+  const numeric = /\d+(?:\.\d+)?\s*(?:%|percent)/.test(query);
+  if (topics.includes("nextgen") && !topics.includes("directflow") && !topics.includes("hydra") &&
+      /soil moisture|pooled|squared error|\bmse\b/.test(query)) return answers.nextgen;
+  if (topics.includes("directflow") && !topics.includes("hydra")) {
+    if (/\bsoil\b|remov.*moisture/.test(query)) return answers.directSoil;
+    if (/pool(?:ed|ing)|squared error|\bmse\b/.test(query)) return answers.directMetric;
+    if (/\b(?:180|36|fits|runs|checkpoints)\b|how many.*(?:models|assess)/.test(query)) return answers.directModels;
+    if (blanket || numeric || /beat|outperform|nse|all (?:sites?|gauges?)|won|sugar grove|galax|jefferson/.test(query)) return answers.directResults;
+  } else if (!topics.includes("directflow") && (topics.includes("hydra") || topics.includes("poster"))) {
+    if (/\bsoil\b|\b61\s*(?:%|percent)/.test(query) && /ablat|remov|leav|withhold|without|matter|change|effect|61/.test(query)) return answers.soil;
+    if (/every (?:forecast )?(?:lead|hour)|all (?:\d+ )?(?:leads?|hours?)|which (?:hours?|leads?)|how .*by lead/.test(query)) return answers.leads;
+    if (/pool(?:ed|ing)|squared error|\bmse\b/.test(query) && !/remov|ablat|withhold|without/.test(query)) return answers.pooled;
+    if (blanket) return answers.mixed;
+    if (numeric && /(?:gain|improv|reduc|better|beat|invent)/.test(query)) return answers.results;
+  }
+  if (/\b(?:how did (?:he|mitchel) test (?:it|that|this|the model)|how was (?:it|that) tested|how did he evaluate it)$/.test(query)) {
+    if (topics.includes("hydra") && topics.includes("directflow")) return answers.studies;
+    const topic = topics[0];
+    if (topic === "hydra" || topic === "poster") return answers.method;
+    if (topic === "harmony") return answers.harmTest;
+    if (topic === "usaa") return answers.usaaTest;
+    if (topic === "directflow") return answers.directflow;
+    if (!topic) return answers.projects;
+  }
+  if (topics.includes("workshop") && topics.includes("poster") && /dates?|program links|schedule/.test(query)) return answers.agu;
+  if (topics.includes("workshop") && /upcoming|scheduled|accepted|will (?:he|mitchel)|next week/.test(query)) return answers.workshop;
+  if (topics.includes("poster") && /upcoming|scheduled|accepted|will (?:he|mitchel)|next week/.test(query)) return answers.poster;
+  if (topics.includes("education") && /spring 2027.*(?:completed|finished)|(?:finish|complet)\w*.*spring 2027/.test(query)) return answers.spring;
+  return undefined;
 }

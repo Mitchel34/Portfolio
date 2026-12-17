@@ -1,0 +1,56 @@
+@page { size: letter; margin: 0; }
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  width: 8.5in;
+  padding: 34pt;
+  color: #142635;
+  font: 9.5pt/1.28 Plex, sans-serif;
+  font-variant-ligatures: none;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+h1, h2, h3, p, ul, dl, dd { margin: 0; }
+a {
+  color: #065d6d;
+  text-decoration: underline;
+  text-decoration-color: #76a7ab;
+  text-underline-offset: 1.5pt;
+  text-decoration-thickness: .5pt;
+}
+strong, h3 { font-weight: 600; }
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1.5pt solid #183e49;
+  padding-bottom: 7pt;
+}
+h1 { font-size: 23pt; font-weight: 700; letter-spacing: -.15pt; line-height: 1.1; }
+.role { color: #075c66; font-size: 11.5pt; font-weight: 600; margin: 2pt 0; }
+.clearance { font-size: 8.5pt; color: #425260; }
+address { text-align: right; font-style: normal; line-height: 1.5; font-size: 8.75pt; }
+address a { text-decoration: none; }
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 8pt;
+  color: #075c66;
+  font: 500 9pt/1.2 PlexMono, monospace;
+  letter-spacing: .8pt;
+  margin: 10pt 0 4pt;
+  text-transform: uppercase;
+}
+h2::after { content: ""; flex: 1; border-bottom: .6pt solid #b2c8cc; }
+h3 { font-size: 10pt; line-height: 1.2; }
+.subtitle { font-weight: 400; }
+.date { color: #435766; font-size: 8.6pt; white-space: nowrap; }
+.entry { display: flex; align-items: baseline; justify-content: space-between; gap: 5pt; }
+article + article { margin-top: 6pt; }
+article p, ul { margin-top: 1.5pt; }
+ul { padding-left: 12pt; }
+li::marker { color: #075c66; }
+li + li { margin-top: 2pt; }
+dl > div { display: flex; align-items: baseline; }
+dl > div + div { margin-top: 1.5pt; }
+dt { flex: 0 0 72pt; font-weight: 600; }
