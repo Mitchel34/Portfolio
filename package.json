@@ -10,7 +10,8 @@
     "test": "tsx --test tests/*.test.ts",
     "test:live-chat": "tsx scripts/test-live-chat.ts",
     "configure:chat-budget": "tsx scripts/configure-chat-budget.ts",
-    "resume": "tsx scripts/build-resume.ts"
+    "resume": "tsx scripts/build-resume.ts",
+    "check:guide": "tsx scripts/check-guide.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
