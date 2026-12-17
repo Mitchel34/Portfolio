@@ -1,54 +1,7 @@
-# Portfolio Codebase
+# Portfolio development
 
-## CRITICAL: Before Working
+See [README.md](README.md) for current build, review, content and deployment guidance. Use a local Git checkout with a responsive filesystem. Inspect worktree status, fetch the current remote branch and preserve unrelated changes before starting. The Git integration deploys production from `master`.
 
-**Always pull latest before making changes:**
-```bash
-cd ~/Work/Portfolio && git pull origin master
-```
+Keep the résumé, chart and assistant grounded in public records. The [guide documentation](docs/ai-guide-knowledge.md) covers offline tests, citations and the explicit opt-in for a single paid sample. The Calendly link and embedded widget both read `site.calendlyUrl` from `src/lib/content.ts`.
 
-The `~/Desktop/Portfolio` folder is iCloud-synced and causes git operations to hang indefinitely. **Always use `~/Work/Portfolio`** for any git commands (commit, push, pull).
-
-## Stack
-
-- Next.js 16 + TypeScript + Tailwind CSS 4
-- Framer Motion for animations
-- Resend for email (contact form)
-- Deployed on Vercel from `master` branch
-
-## Key Files
-
-- `src/lib/content.ts` - Central config (site info, projects, tech stack, Calendly URL)
-- `src/lib/seo.ts` - SEO metadata helpers
-- `src/components/` - All UI components
-- `src/app/api/contact/route.ts` - Contact form API endpoint
-
-## Environment Variables
-
-| Variable | Purpose |
-|----------|---------|
-| `NEXT_PUBLIC_CALENDLY_URL` | Calendly widget URL (e.g., `https://calendly.com/mitchel-carson/30min`) |
-| `RESEND_API_KEY` | For contact form emails |
-
-## Git Workflow
-
-- **Production branch:** `master`
-- Feature branches merge via PR to `master`
-- Vercel auto-deploys from `master`
-
-## Common Tasks
-
-```bash
-npm run dev    # Start dev server
-npm run build  # Production build
-npm run lint   # Run ESLint
-```
-
-## Calendly Integration
-
-There are two Calendly integrations:
-1. **Quick link buttons** - Use `site.calendlyUrl` from `content.ts` (opens external Calendly page)
-2. **Inline widget** - `CalendlyEmbed` component uses `NEXT_PUBLIC_CALENDLY_URL` env var
-
-Both should point to the same URL: `https://calendly.com/mitchel-carson/30min`
-
+Keep application-only contact information and account credentials outside the repository. Use the mock provider and local contact tests for routine verification.

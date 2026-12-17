@@ -1,107 +1,56 @@
-# Mitchel Carson — Portfolio
+# Mitchel Carson
 
-Software engineer focused on applied AI and scientific computing, and a U.S. Air Force veteran. I flew on 50+ executive airlift missions with the 89th Airlift Wing, including Air Force Two, and I'm now an M.S. Artificial Intelligence student at the University of Texas at Austin researching watershed forecasting with deep learning.
+[Portfolio](https://mitchelcarson.com) · [Research](https://mitchelcarson.com/research) · [Résumé](https://mitchelcarson.com/resume) · [Contact](https://mitchelcarson.com/contact)
 
-**Live site:** [mitchelcarson.com](https://mitchelcarson.com)
+I’m a software engineer, AI researcher and U.S. Air Force veteran in Austin, Texas. I work on streamflow forecasting, reviewable decision systems and software that helps engineers resolve data discrepancies. I’m pursuing an M.S. in Artificial Intelligence at UT Austin, with graduation expected in May 2027.
 
----
+## Selected work
 
-## About
+**[HYDRA](https://mitchelcarson.com/projects/hydra-temporal)** began with a question about forecasting rivers in the southern Appalachians. I trained three neural network architectures to correct National Water Model streamflow forecasts. At 18 hours, mean absolute error fell by 30–38% at Jefferson and 22–29% at Galax. At Sugar Grove two corrections helped by less than 1%, while the Transformer increased error by 15%. The [study and scores](https://github.com/Mitchel34/agu-hydra-streamflow-correction) cover a retrospective comparison. Earlier public warnings remain a research goal.
 
-From 2020 to 2023 I was an Executive Missions Aviator in the U.S. Air Force's 89th Airlift Wing. I flew on 50+ executive airlift missions across 30+ countries, all completed with zero safety-related incidents, working directly onboard with distinguished visitors including the Vice President aboard Air Force Two and the Secretary of State. I also handled the mission administration: in-flight meal and beverage service, baggage logistics, crew hotels and ground transportation, visa applications, and subsistence billing. It was while serving that I chose to pursue AI, and the habits of that job came with me: preparation, clear communication, and a standard that does not move. I previously held a TS/SCI clearance (adjudicated May 2022).
+I presented the [AGU26 poster](https://mitchelcarson.com/hydra-agu26.pdf) in San Francisco with research coauthors Mohammad Ali Javidian and William P. Anderson Jr. Dr. Javidian and I also co-designed and co-led an 8.5-hour [workshop on agentic AI in Earth science](https://github.com/Mitchel34/agu26-colab). I received the 2026 Bridges to the Future Fellowship from the American Geophysical Union’s Hydrology Section.
 
-I focus on applied AI that makes complex data useful to the people relying on it. HYDRA, motivated by experiencing Hurricane Helene in Boone, began as my senior honors thesis and continues as watershed-forecasting research. Its current [DirectFlow experiment](https://github.com/Mitchel34/hydra-directflow) predicts discharge 1–18 hours ahead using discharge history, issued HRRR weather, and initial soil information. Development training, frozen-model assessment, and peak diagnostics are complete; scientific review and manuscript preparation continue. Results vary by site and model and do not establish a blanket improvement over NWM. [NextGen reforecast software](https://github.com/Mitchel34/nextgen-reforecast-software) is a separate research-software track, with hosted execution and scientific release unfinished. At USAA I built Java and Spring Boot GraphQL APIs and reduced troubleshooting time by 30%.
+[DirectFlow](https://github.com/Mitchel34/hydra-directflow) predicts discharge directly. [NextGen reforecast software](https://github.com/Mitchel34/nextgen-reforecast-software) supports historical forecast experiments. Each has its own methods, evidence and limits.
 
-I'm based in **Austin, Texas**, building across software engineering, applied AI, and scientific computing.
+At [USAA](https://mitchelcarson.com/projects/usaa-risk-services), I built customer record comparison and synchronization tools. At Ari Integrated Holdings, I built [Harmony’s](https://mitchelcarson.com/projects/harmony) alpha using a state machine, a tamper-evident log and human approval before execution.
 
-I'm open to **software engineering and applied AI roles**.
+## Run the site
 
-## Focus Areas
-
-- Direct streamflow forecasting with LSTM, Transformer, GRU–Transformer, and Mamba2–Transformer models
-- Reforecast generation and data tooling for NOAA's NextGen framework
-- Leakage-aware temporal evaluation by site and lead time
-- Cloud research compute: Google Cloud (BigQuery, Cloud Storage) for hydrology; AWS for Harmony experiments
-- Decision systems with bounded LLM autonomy: advisory nodes that can flag or veto, human approval for consequential actions
-
-## Graduate Coursework
-
-- **Completed:** AI Ethics, Machine Learning, Deep Learning, Reinforcement Learning
-- **Fall 2026 (in progress):** Advances in Deep Learning; Optimization; Natural Language Processing
-- **Current GPA:** 4.0/4.0 · **Expected graduation:** May 2027
-
-## Talks, Workshops, and Writing
-
-- **AGU26 scientific workshop (accepted, forthcoming):** [*Best Practices for AI and Agentic Workflows in Earth Science Research*](https://studio.m-anage.com/agu/agu26/meetingapp.cgi/Session/280856), SCIWS10, December 6, 2026. Presenters: Mitchel Carson (UT Austin) and Mohammad Ali Javidian (App State).
-- **AGU26 poster (accepted, forthcoming):** [*Hydra: Identifying Data That Improve Local National Water Model Streamflow Estimates*](https://studio.m-anage.com/agu/agu26/meetingapp.cgi/Paper/2094875), December 2026.
-- **Water Resources Research results manuscript (in preparation).**
-- **Environmental Modelling & Software paper on the NextGen reforecast generation software (planned).**
-- **Senior Honors Thesis (completed, December 2025):** runoff forecasting with deep learning, Appalachian State University.
-
-## Site
-
-The home page is an introduction, not a résumé. It opens with a one-line introduction beside the "Ask about Mitchel" AI guide, then numbered sections for Work (HYDRA, USAA, Harmony, client work, open source), Research & Talks, Service (the Air Force chapter), Path (Air Force through UT Austin), and Contact. Project cards carry short summaries; methods and background live on the project and research pages.
-
-Each fact has one home and everything else links to it: service numbers and clearance in the Service section, the USAA result on its work card, degrees and GPA in Path, and AGU26 and manuscript status in Research & Talks. The résumé page is the one deliberate full record, because it mirrors the PDF. Every research output carries its current status (accepted and upcoming, in progress, planned, completed), and all copy lives in `src/lib/content.ts`.
-
-The visual direction is an editorial page annotated like a field log: Newsreader and IBM Plex, a ruled scale between sections, stacked-sheet cards, crimson as the single signal color, Air Force navy for the service band, and a river palette reserved for HYDRA. The ASCII streamflow scene inside the HYDRA card is a decorative illustration and is captioned as one.
-
-## Connect
-
-- **Email:** mitchel.carson@gmail.com
-- **LinkedIn:** [linkedin.com/in/mitchelcarson](https://www.linkedin.com/in/mitchelcarson)
-- **GitHub:** [github.com/Mitchel34](https://github.com/Mitchel34)
-
----
-
-## Stack
-
-Built with Next.js 16, TypeScript, Tailwind CSS 4, and Framer Motion. Typeset in Newsreader and IBM Plex Sans/Mono. Deployed on Vercel.
-
-## Ask about Mitchel
-
-The AI guide sits in the hero, with its question box and five suggested questions visible on load. It is labeled as an AI guide and never speaks as Mitchel. The newest answer always opens directly under the question box, so the box stays where it is and the page has no nested scroll area. Each destination is linked once per answer: either in the answer text or in a short "Related" row, never both. The rest of the site works without it.
-
-The five suggested questions use prepared answers and trusted portfolio links entirely in the browser, with no API call or API cost. Typing the same questions (ignoring case, whitespace, and trailing punctuation) also uses the prepared answers. The server has the same shortcut for direct API requests. Prepared responses are labeled separately from OpenAI answers.
-
-Custom questions use the official OpenAI SDK and Responses API through the same-origin Next.js route at `/api/chat`. The guide reads the shared public content for every case study, GreenSpace client work, open-source repository, coursework, and professional background. It has no tools or private-data access and does not need a vector database. Completed assessment is distinguished from ongoing research and planned software work. See [AI guide knowledge](docs/ai-guide-knowledge.md) for current sources and update boundaries. A custom question sends recent completed turns, including prepared answers, to OpenAI for context; the app does not persist them, and API calls use `store: false`. OpenAI's own data retention policies still apply. The panel carries no privacy copy of its own; each answer is labeled as either a prepared answer or generated by OpenAI.
-
-The animated ASCII streamflow scene sits inside the featured HYDRA card. Water flows north to south (top to bottom); the scene pauses offscreen, supports reduced motion, and has a pause control.
-
-### Local setup
+The portfolio uses Next.js 16, React 19, TypeScript and Tailwind CSS. Development and verification use Node 24, npm and Google Chrome. The local site, charts, prepared answers and PDF export work without credentials.
 
 ```sh
 npm ci
-cp -n .env.example .env.local # Preserve existing local credentials.
-# Set OPENAI_API_KEY in .env.local; optionally set OPENAI_CHAT_MODEL.
 npm run dev
 ```
 
-`OPENAI_API_KEY` must stay server-side. Prepared answers work without it. Custom questions show an unavailable message and links to projects/contact until the key is configured. The default model is `gpt-6-luna`; use `OPENAI_CHAT_MODEL` to select another model enabled for your OpenAI API project. No API key is committed.
+Open [localhost:3000](http://localhost:3000). To connect optional services, use the names in [the example environment](.env.example) with server-side configuration. The guide uses the OpenAI Responses API for custom questions. The contact form uses Resend. Never commit a local environment file or include a key in client code.
 
-### Hosting
+## Update a record
 
-Keep the chat in Next.js for the current Vercel deployment. Both platforms support streaming, but a separate Cloudflare Worker would introduce an additional service and cross-origin configuration without improving this small integration. A Worker becomes useful if the frontend moves to static hosting or the chat becomes a shared backend for several clients.
+1. Edit the shared [public facts](src/lib/facts.ts) and [portfolio content](src/lib/content.ts). Advance the review date and snapshot version when public facts change. Keep personal verification records out of the repository.
+2. Update the relevant evidence and [guide fixtures](tests/chat-evaluation.test.ts). The [knowledge guide](docs/ai-guide-knowledge.md) explains prepared questions, contextual retrieval, exact citations, streamed answers, privacy and failure handling.
+3. The [forecast chart](src/lib/forecast.ts) contains all 216 mean absolute error values from a [pinned score table](https://github.com/Mitchel34/agu-hydra-streamflow-correction/blob/4a6dc975d1f4b1f908e484aa4813d75a461dc7ce/results/scores_by_lead.csv). Verify the row digest and displayed comparisons before changing it.
+4. Edit [résumé entries](scripts/resume-data.ts) and [print styles](scripts/resume.css). The web résumé renders the same entries as the PDF. Run `npm run resume` and inspect the one-page Letter output. The canonical URL is [mitchelcarson_resume.pdf](https://mitchelcarson.com/mitchelcarson_resume.pdf), with a redirect from `/resume.pdf`.
 
-Configure `OPENAI_API_KEY` and optionally `OPENAI_CHAT_MODEL` in the deployment environment before deploying. Use a dedicated Portfolio API project when available, or an explicitly selected existing project, and set that project's monthly spend limit to **$5**, with **Enforce a hard limit** enabled in OpenAI's project Limits → Spend settings. Add spend alerts before the cap and keep automatic recharge off. Enforcement may lag slightly; a small overrun is possible. This dashboard setting must be verified separately from the code—it is not enforced by a local environment variable. See [OpenAI spend limits](https://developers.openai.com/api/docs/guides/spend-limits).
+The default build excludes phone details. For a separate private application document, supply a one-line US number through `--phone-file` and an `--output` path. Both must be outside the checkout. The [offline renderer](scripts/build-resume.ts) checks page fit, links and public phone privacy. Byte-for-byte comparison requires the same Chrome version.
 
-Set production platform rate limits as well. The built-in limiter is bounded and instance-local; it is a small safeguard, not a distributed quota or spending cap. Requests also have input/history limits, output limits, cancellation, and a timeout. Prepared answers remain available when custom AI responses are unavailable or the API project reaches its cap.
-
-Before publishing custom answers, verify the account's hard-limit behavior separately. Passing the application tests or saving a dollar threshold does not establish a verified spending cutoff.
-
-If the account's dashboard does not expose dollar-spend controls, `npm run configure:chat-budget -- --project-id YOUR_PORTFOLIO_PROJECT_ID` uses the [documented Admin API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/projects/subresources/spend_limit/methods/update) to set exactly $5/month and read it back. It requires a separately authorized organization admin credential in the terminal-only `PORTFOLIO_OPENAI_ADMIN_KEY` environment variable. Never put that admin key in the app's `.env.local` or deployment environment. The helper checks the project's name, refuses unrelated projects, and reports success only after OpenAI returns `enforcement.status: enforcing` for the $5 threshold. `--verify-only` performs no write. The ordinary project inference key is insufficient for this admin endpoint.
-
-For a confirmed existing project, pass its exact name with `--expected-project-name`, for example `--expected-project-name 'Default project'`. The helper verifies both the project ID and name before changing the limit; it does not infer a different project from the name.
-
-### Validation
+## Test and release
 
 ```sh
 npm run lint
 npx tsc --noEmit
 npm test
+npm run resume -- --check
 npm run build
+npm run start
 ```
 
-Tests exercise request validation, stream parsing, cancellation, upstream failures, prepared answers, link de-duplication, and the guide's labeling with a mock provider. They do not call OpenAI or establish live model access. A live answer requires a configured API key.
+With the local production server running, use `npm run check:site` and `npm run check:guide` in another terminal. For a different loopback port, set `PORTFOLIO_URL`. Guide browser tests intercept requests and exercise a local streaming fixture, including interruptions and provider outages. The optional `npm run test:live-chat -- --case compare` estimates one request offline. See the [verification instructions](docs/ai-guide-knowledge.md#review-and-verification) for paid samples.
 
-To check real answers before deployment, save the key in `.env.local`, restart the local server on port 3005, and run `npm run test:live-chat`. This explicitly makes nine OpenAI-backed requests and incurs normal API usage. It checks every project group, streaming, trusted links, current research status, follow-up context, natural phrasing, and AGU dates; review the printed public answers for factual accuracy. No key is printed. To check the live site, run `CHAT_TEST_URL=https://mitchelcarson.com npm run test:live-chat`; this sends public questions without local credentials. The test refuses other remote targets and custom local provider URLs.
+Keep spending and access controls in the provider dashboard. The request limiter operates per server instance. The separate administrative budget utility changes provider settings and is outside normal setup and verification.
+
+The Vercel Git integration builds previews from branches and production from `master`. Compare the preview with the tested revision, review links and both themes, then verify the deployment revision and PDF hashes on the public domain after release.
+
+## Design and assets
+
+The interface uses Geist and IBM Plex with translucent navigation and guide controls. Research text and plots have solid reading surfaces. Motion, contrast, and transparency preferences have fallbacks. The illustrated river landscape was generated for this site. Project illustrations and the optional ASCII stream on the About page are decorative. The interactive chart uses published measurements.
