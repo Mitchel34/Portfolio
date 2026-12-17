@@ -23,9 +23,9 @@ export function CalendlyEmbed({ minHeight }: { minHeight?: string }) {
 
   const isDark = resolvedTheme === "dark";
   const colors = {
-    primary: isDark ? "f28b79" : "a8271f",
-    background: isDark ? "101114" : "f7f4ed",
-    text: isDark ? "e7e2d8" : "171a21",
+    primary: isDark ? "89d3f5" : "076495",
+    background: isDark ? "07131f" : "f9fbfc",
+    text: isDark ? "ecf5fd" : "0c2136",
   };
   const urlWithParams = `${calendlyUrl}?hide_gdpr_banner=1&background_color=${colors.background}&text_color=${colors.text}&primary_color=${colors.primary}`;
 

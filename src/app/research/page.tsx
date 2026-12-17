@@ -1,104 +1,97 @@
 import type { Metadata } from "next";
+import { ArrowRight, FileText } from "lucide-react";
+import Link from "next/link";
 
 import { BreadcrumbJsonLd } from "@/components/BreadcrumbJsonLd";
-import { FigureWell } from "@/components/FigureWell";
-import { ModelEvidenceExplorer } from "@/components/ModelEvidenceExplorer";
+import { ForecastChart } from "@/components/ForecastChart";
 import { PageHeader } from "@/components/PageHeader";
-import { Readout } from "@/components/Readout";
 import { SectionFrame } from "@/components/SectionFrame";
-import { StatusLabel } from "@/components/StatusLabel";
 import { TalksList } from "@/components/TalksSection";
 import { TextLink } from "@/components/TextLink";
-import { research, talks } from "@/lib/content";
+import { recognition, research, sources, talks } from "@/lib/content";
+import { facts } from "@/lib/facts";
 import { createPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = createPageMetadata({
-  title: "Research",
-  description: research.summary,
+  title: "Research and talks",
+  description: "Mitchel Carson’s HYDRA river forecast study, AGU26 poster and agentic AI workshop, DirectFlow experiments and NextGen research software.",
   pathname: "/research",
-  keywords: [
-    "AI research",
-    "time-series forecasting research",
-    "streamflow forecasting",
-    "DirectFlow saved-model assessment",
-    "LSTM Transformer GRU Mamba2 comparison",
-  ],
+  keywords: ["HYDRA", "AGU26", "DirectFlow", "NextGen", "National Water Model", "GRU", "streamflow forecasting"],
 });
 
-const methodGroups: { label: string; items: string[] }[] = [
-  { label: "Architecture", items: research.architecture },
-  { label: "Evaluation", items: research.evaluation },
-  { label: "Constraints", items: research.constraints },
-  { label: "Reproducibility", items: research.reproducibility },
-];
+const { directFlow, nextGenSoftware } = research;
+const { hydra, poster } = facts;
 
 export default function ResearchPage() {
   return (
-    <>
-      <BreadcrumbJsonLd
-        items={[
-          { name: "Home", href: "/" },
-          { name: "Research", href: "/research" },
-        ]}
-      />
-      <div className="pb-20">
-        <PageHeader
-          label="Research"
-          title={research.title}
-          lede={research.summary}
-          actions={<TextLink href="#communication">Presentations and writing</TextLink>}
-          meta={<StatusLabel status="in-progress" prefix="Ongoing research" />}
-        />
-
-        <SectionFrame rule="none" label="Scope" title="What is being built and tested">
-          <div className="lg:grid lg:grid-cols-10 lg:gap-x-8 lg:items-start">
-            <div className="lg:col-span-4">
-              <Readout
-                value="1–18 h"
-                unit="independent DirectFlow discharge forecasts"
-                status="in-progress"
-                footnote={research.scopeNote}
-              />
-            </div>
-            <div className="mt-6 max-w-[65ch] space-y-4 text-body text-foreground lg:col-span-6 lg:mt-0">
-              <p>{research.architecture[0]} {research.evaluation[2]}</p>
-              <p>{research.nextGenSoftware.summary} {research.nextGenSoftware.limits}</p>
-            </div>
+    <div>
+      <BreadcrumbJsonLd items={[{ name: "Home", href: "/" }, { name: "Research", href: "/research" }]} />
+      <PageHeader label="Research & talks" title={research.title} lede={research.summary}
+        actions={<>
+          <Link href="/projects/hydra-temporal" className="action action-primary">Case study <ArrowRight size={17} aria-hidden="true" /></Link>
+          <a className="action action-outline" href={poster.pdf}><FileText size={17} aria-hidden="true" />Poster (PDF)</a>
+          <TextLink href="#communication">AGU26 presentations</TextLink>
+        </>} />
+      <SectionFrame label="AGU26 study" title="Where did local corrections help?" id="results">
+        <div className="reading">
+          <p>{research.evaluation[1]} {research.evaluation[2]}</p>
+          <p>Choose a gauge and model, then point to a forecast hour or use the arrow keys on the chart. Lower error means a closer match to the measured flow.</p>
+        </div>
+        <ForecastChart />
+        <div className="reading">
+          <p>{research.scopeNote}</p>
+          <div className="link-row">
+            <TextLink href={hydra.study}>Interactive findings</TextLink>
+            <TextLink href={hydra.code}>Study code</TextLink>
           </div>
-
-          <FigureWell number={1} caption={research.figures.explorer} className="mt-10">
-            <ModelEvidenceExplorer />
-          </FigureWell>
-        </SectionFrame>
-
-        <SectionFrame label="Method" title="How the research is evaluated">
-          <div className="grid gap-x-8 gap-y-8 lg:grid-cols-2">
-            {methodGroups.map((group) => (
-              <div key={group.label}>
-                <h3 className="mono-label text-muted-foreground">{group.label}</h3>
-                <ol className="mt-2 list-decimal space-y-2 pl-5 text-body-sm text-foreground marker:font-mono marker:text-muted-foreground">
-                  {group.items.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ol>
-              </div>
-            ))}
+        </div>
+      </SectionFrame>
+      <SectionFrame label="Methods" title="Inside the experiment" id="methods">
+        <div className="reading">
+          <h3>How the models learn</h3>
+          {research.architecture.map(line => <p key={line}>{line}</p>)}
+          <h3>What we tested</h3>
+          <p>{research.evaluation[0]}</p>
+          <p>{research.evaluation[3]}</p>
+          <div className="link-row">
+            <TextLink href={sources.inputRemovals}>Input removal results</TextLink>
+            <TextLink href={sources.methods}>Methods</TextLink>
           </div>
-        </SectionFrame>
-
-        <SectionFrame
-          id="communication"
-          label="Presentations & writing"
-          title="At AGU26, and in progress."
-          lede="Two accepted AGU26 presentations, a HYDRA results manuscript in preparation, and a planned NextGen software paper."
-        >
-          <TalksList items={talks} />
-          <div className="mt-10 flex flex-wrap gap-x-6 gap-y-2">
-            <TextLink href="/projects/hydra-temporal">HYDRA case study</TextLink>
-            <TextLink href="/contact">Talk through the research</TextLink>
+          <h3>Limits and reproducibility</h3>
+          {research.constraints.map(line => <p key={line}>{line}</p>)}
+          <p>{research.reproducibility[1]}</p>
+        </div>
+      </SectionFrame>
+      <SectionFrame id="communication" label="San Francisco" title="AGU26 presentations">
+        <TalksList items={talks.filter(t => t.id.startsWith("agu26-"))} />
+      </SectionFrame>
+      <SectionFrame id="recognition" label="Recognition" title="Fellowship">
+        {recognition.map(r => <div key={r.title} className="reading">
+          <h3>{r.title}</h3>
+          <p>{r.organization} · {r.year}</p>
+          <p>{r.description}</p>
+          <TextLink href={r.href}>AGU program</TextLink>
+        </div>)}
+      </SectionFrame>
+      <SectionFrame label="Related research" title="Direct forecasts and research software">
+        <div className="reading">
+          <h3 id="directflow">DirectFlow</h3>
+          <p>{directFlow.summary}</p>
+          <p>I compared {facts.directFlow.developmentFits} development runs and assessed {facts.directFlow.assessedModels} saved models. {directFlow.limits}</p>
+          <p>{directFlow.assessment}</p>
+          <div className="link-row">
+            <TextLink href={facts.directFlow.development}>Development</TextLink>
+            <TextLink href={directFlow.assessmentHref}>Assessment</TextLink>
+            <TextLink href={directFlow.peaksHref}>Peak diagnostics</TextLink>
           </div>
-        </SectionFrame>
-      </div>
-    </>
+          <h3 id="nextgen">NextGen reforecast software</h3>
+          <p>{nextGenSoftware.summary} {nextGenSoftware.limits}</p>
+          <TextLink href={nextGenSoftware.href}>NextGen code</TextLink>
+        </div>
+      </SectionFrame>
+      <SectionFrame label="Writing" title="Manuscripts and thesis">
+        <TalksList items={talks.filter(t => !t.id.startsWith("agu26-"))} />
+      </SectionFrame>
+    </div>
   );
 }

@@ -33,7 +33,7 @@ const reachRows: ReachRow[] = [
 
 export default function ContactPage() {
   return (
-    <>
+    <div>
       <BreadcrumbJsonLd
         items={[
           { name: "Home", href: "/" },
@@ -44,13 +44,13 @@ export default function ContactPage() {
         <PageHeader
           label="Contact"
           title={sectionCopy.contact.title}
-          lede="Roles in software engineering and applied AI, collaboration on forecasting and evaluation, or questions about the AGU26 workshop. Email, or pick a time below."
+          lede="I’m open to software engineering and applied AI roles. Reach out about an opportunity, a research question or the AGU26 workshop."
         />
 
-        <SectionFrame rule="none" label="Reach me" title="Email, scheduling, profiles">
+        <SectionFrame label="Reach me" title="Email, scheduling, profiles">
           <dl className="max-w-2xl divide-y divide-border border-y border-border">
             {reachRows.map((row) => (
-              <div key={row.term} className="grid grid-cols-[7rem_1fr] gap-x-4 py-3">
+              <div key={row.term} className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[7rem_1fr]">
                 <dt className="mono-label self-center text-muted-foreground">{row.term}</dt>
                 <dd className="min-w-0 break-words">
                   <a href={row.href} className={linkClass} {...(row.external ? externalProps : {})}>
@@ -78,11 +78,11 @@ export default function ContactPage() {
         </SectionFrame>
 
         <SectionFrame label="Schedule" title="Book a 30-minute conversation">
-          <FigureWell padded={false} caption="Pick a time; a Zoom link is generated automatically.">
+          <FigureWell padded={false} caption="Choose a time to meet.">
             <CalendlyEmbed />
           </FigureWell>
         </SectionFrame>
       </div>
-    </>
+    </div>
   );
 }

@@ -51,8 +51,9 @@ export function createPageMetadata({
 }: PageMetadataInput): Metadata {
   const canonicalUrl = absoluteUrl(pathname);
   const mergedKeywords = [...new Set([...DEFAULT_KEYWORDS, ...keywords])];
-  const openGraphImageUrl = absoluteUrl("/opengraph-image");
-  const twitterImageUrl = absoluteUrl("/twitter-image");
+  const isCaseStudy = pathname.startsWith("/projects/");
+  const openGraphImageUrl = absoluteUrl(isCaseStudy ? pathname + "/opengraph-image" : "/opengraph-image");
+  const twitterImageUrl = isCaseStudy ? openGraphImageUrl : absoluteUrl("/twitter-image");
 
   return {
     title,

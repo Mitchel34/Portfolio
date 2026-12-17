@@ -23,7 +23,7 @@ export const metadata: Metadata = createPageMetadata({
 
 export default function CourseworkPage() {
   return (
-    <>
+    <div>
       <BreadcrumbJsonLd
         items={[
           { name: "Home", href: "/" },
@@ -42,7 +42,7 @@ export default function CourseworkPage() {
           }
         />
 
-        <SectionFrame rule="none" label="Completed" title="Seven courses completed">
+        <SectionFrame label="Completed" title="Seven courses completed">
           <CourseworkList items={coursework.completed} />
         </SectionFrame>
 
@@ -50,6 +50,6 @@ export default function CourseworkPage() {
           <CourseworkList items={coursework.planned} />
         </SectionFrame>
       </div>
-    </>
+    </div>
   );
 }

@@ -4,7 +4,6 @@ import { ContactSection } from "@/components/ContactSection";
 import { Hero } from "@/components/Hero";
 import { PathSection } from "@/components/PathSection";
 import { ResearchSection } from "@/components/ResearchSection";
-import { ServiceSection } from "@/components/ServiceSection";
 import { WorkSection } from "@/components/WorkSection";
 import { site } from "@/lib/content";
 import { createPageMetadata } from "@/lib/seo";
@@ -35,7 +34,6 @@ export default function Home() {
       <Hero />
       <WorkSection />
       <ResearchSection />
-      <ServiceSection />
       <PathSection />
       <ContactSection />
     </div>

@@ -5,11 +5,11 @@ import { cn } from "@/lib/utils";
 export type ButtonVariant = "primary" | "outline";
 
 const base =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-[2px] px-5 text-sm font-medium transition-colors duration-200 ease-editorial focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
+  "action disabled:pointer-events-none disabled:opacity-60";
 
 const variants: Record<ButtonVariant, string> = {
-  primary: "bg-primary text-primary-foreground hover:bg-primary-hover",
-  outline: "border border-input text-foreground hover:bg-muted",
+  primary: "action-primary",
+  outline: "action-outline",
 };
 
 /** Class string for anchors styled as buttons. One filled (primary) button per view. */

@@ -311,7 +311,7 @@ export function AsciiStreamflow({ className = "", embedded = false, note = "Deco
           <Waves className="h-3.5 w-3.5 text-[#70c1b8]" aria-hidden="true" />
           A study in streamflow
         </span>
-        <span className="flex shrink-0 items-center gap-2 text-[#a8c6c1]" aria-label="Flow direction: north to south">
+        <span className="flex shrink-0 items-center gap-2 text-[#a8c6c1]" role="img" aria-label="Flow direction: north to south">
           <span aria-hidden="true">N ↓ S</span>
         </span>
       </div>

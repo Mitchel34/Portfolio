@@ -1,128 +1,78 @@
 import type { Metadata } from "next";
+import { ArrowDownToLine, FileText } from "lucide-react";
 
 import { BreadcrumbJsonLd } from "@/components/BreadcrumbJsonLd";
-import { Entry, EntryList } from "@/components/Entry";
-import { FigureWell } from "@/components/FigureWell";
+import { Container } from "@/components/Container";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionFrame } from "@/components/SectionFrame";
-import { buttonClass } from "@/components/ui/Button";
-import { KeywordLine } from "@/components/KeywordLine";
 import { TextLink } from "@/components/TextLink";
-import { education, experience, site, toolkit } from "@/lib/content";
+import { site } from "@/lib/content";
 import { createPageMetadata } from "@/lib/seo";
+import { resume, type Entry, type Line } from "../../../scripts/resume-data";
 
 export const metadata: Metadata = createPageMetadata({
-  title: "Resume",
-  description:
-    "Resume for Mitchel Carson: software engineer in applied AI and scientific computing, U.S. Air Force veteran (Air Force Two, 89th Airlift Wing, 50+ executive missions), UT Austin M.S. AI (expected May 2027), USAA, prior TS/SCI (adjudicated May 2022).",
+  title: "Résumé",
+  description: "Mitchel Carson’s software engineering and applied AI résumé, including HYDRA research, Ari Integrated Holdings, USAA, the U.S. Air Force and UT Austin.",
   pathname: "/resume",
-  keywords: ["software engineer resume", "applied AI resume", "Air Force veteran resume"],
+  keywords: ["software engineer resume", "applied AI resume", "veteran"],
 });
 
-/** Research, talks, and case studies have their own pages; the résumé links to them. */
-const moreLinks = [
-  { label: "Research, talks, and manuscripts", href: "/research" },
-  { label: "Project case studies", href: "/projects" },
-  { label: "Graduate coursework", href: "/coursework" },
-];
-
-function EntryMeta({ period, org }: { period: string; org: string }) {
-  return (
-    <>
-      <p className="mono-label tabular-nums text-foreground">{period}</p>
-      <p className="mt-1 text-body-sm text-muted-foreground">{org}</p>
-    </>
-  );
+/** Render the same curated public entries as the one-page download. */
+function Bullets({ lines }: { lines: readonly Line[] }) {
+  return <ul className="resume-lines">{lines.map((line, i) =>
+    <li key={i}>{line.map((part, index) => {
+      if (typeof part === "string") return part;
+      return part.href
+        ? <a href={part.href.replace(site.url + "/", "/")} key={index} className="link-text text-primary">{part.text}</a>
+        : <strong key={index}>{part.text}</strong>;
+    })}</li>)}</ul>;
 }
 
-function DetailList({ items }: { items: string[] }) {
-  return (
-    <ul className="mt-2 list-disc space-y-1.5 pl-5 text-body-sm text-foreground marker:text-border">
-      {items.map((item) => (
-        <li key={item}>{item}</li>
-      ))}
-    </ul>
-  );
+function Entries({ entries }: { entries: readonly Entry[] }) {
+  return <div className="resume-entries">{entries.map(entry =>
+    <article key={entry.title}>
+      <header>
+        <h3>{entry.href ? <a className="link-text" href={entry.href}>{entry.title}</a> : entry.title}</h3>
+        <span>{entry.dates}</span>
+      </header>
+      {entry.subtitle && <p>{entry.subtitle}</p>}
+      <Bullets lines={entry.lines} />
+    </article>)}</div>;
 }
 
 export default function ResumePage() {
   return (
-    <>
-      <BreadcrumbJsonLd
-        items={[
-          { name: "Home", href: "/" },
-          { name: "Resume", href: "/resume" },
-        ]}
-      />
-      <div className="pb-20">
-        <PageHeader
-          label="Résumé"
-          title="Experience and education."
-          lede="The one-page PDF, with the same experience, education, and skills as text below it."
-          meta={<span className="mono-label text-muted-foreground">PDF updated {site.resumePdfUpdated}</span>}
-          actions={
-            <a href={site.resumeUrl} download={site.resumeFilename} className={buttonClass("primary")}>
-              Download PDF
-            </a>
-          }
-        />
-
-        <SectionFrame rule="none" label="PDF" title="Résumé (PDF)">
-          <FigureWell
-            padded={false}
-            caption={`Résumé (PDF), one page. Updated ${site.resumePdfUpdated}.`}
-          >
-            <iframe
-              src={`${site.resumeUrl}#toolbar=0&navpanes=0&scrollbar=0`}
-              title="Resume PDF"
-              className="h-[520px] w-full border-0 md:h-[840px]"
-            />
-          </FigureWell>
-        </SectionFrame>
-
-        <SectionFrame label="Experience" title="Professional experience">
-          <EntryList>
-            {experience.map((item) => (
-              <Entry key={item.role} meta={<EntryMeta period={item.period} org={item.org} />}>
-                <h3 className="font-serif text-title text-foreground">{item.role}</h3>
-                <DetailList items={item.highlights} />
-                {item.bridgingSentence ? (
-                  <p className="mt-3 font-serif text-body-sm italic text-muted-foreground">{item.bridgingSentence}</p>
-                ) : null}
-              </Entry>
-            ))}
-          </EntryList>
-        </SectionFrame>
-
-        <SectionFrame label="Education" title="Academic foundation">
-          <EntryList>
-            {education.map((item) => (
-              <Entry key={item.degree} meta={<EntryMeta period={item.period} org={item.org} />}>
-                <h3 className="font-serif text-title text-foreground">{item.degree}</h3>
-                <DetailList items={item.details} />
-              </Entry>
-            ))}
-          </EntryList>
-        </SectionFrame>
-
-        <SectionFrame label="Skills" title="Technical skills">
-          <div className="space-y-3">
-            {toolkit.map((group) => (
-              <KeywordLine key={group.label} label={group.label} items={group.items} />
-            ))}
-          </div>
-        </SectionFrame>
-
-        <SectionFrame label="More" title="Research, projects, and courses">
-          <p className="flex flex-wrap gap-x-6 gap-y-2">
-            {moreLinks.map((link) => (
-              <TextLink key={link.href} href={link.href}>
-                {link.label}
-              </TextLink>
-            ))}
-          </p>
-        </SectionFrame>
-      </div>
-    </>
+    <div>
+      <BreadcrumbJsonLd items={[{ name: "Home", href: "/" }, { name: "Résumé", href: "/resume" }]} />
+      <PageHeader label={"Résumé · " + site.resumePdfUpdated} title={resume.name} lede={resume.role}
+        meta={<span>{site.location} · {site.clearance}</span>}
+        actions={<>
+          <a href={site.resumeUrl} download={site.resumeFilename} className="action action-primary">
+            <ArrowDownToLine size={18} aria-hidden="true" />Download résumé
+          </a>
+          <a className="action action-outline" href={site.resumeUrl}><FileText size={17} aria-hidden="true" />Open PDF</a>
+          <TextLink href={"mailto:" + site.email}>{site.email}</TextLink>
+        </>} />
+      <Container>
+        <details className="resume-preview">
+          <summary>Preview the one-page PDF</summary>
+          <iframe title="Mitchel Carson’s résumé PDF" loading="lazy" src={site.resumeUrl + "#view=FitH"} />
+        </details>
+      </Container>
+      <SectionFrame id="experience" label="Work" title="Experience"><Entries entries={resume.experience} /></SectionFrame>
+      <SectionFrame id="agu26" label="San Francisco · December 2026" title="AGU26 presentations and recognition">
+        <Bullets lines={resume.conference} />
+        <TextLink href="/research#communication" className="mt-5">Research and talks</TextLink>
+      </SectionFrame>
+      <SectionFrame id="education" label="Degrees" title="Education">
+        <Entries entries={resume.education} />
+        <TextLink href="/coursework" className="mt-5">Graduate coursework</TextLink>
+      </SectionFrame>
+      <SectionFrame label="Other work" title="Selected projects"><Entries entries={resume.projects} /></SectionFrame>
+      <SectionFrame label="Toolkit" title="Technical skills">
+        <dl className="resume-skills">{resume.skills.map(([title, tools]) =>
+          <div key={title}><dt>{title}</dt><dd>{tools}</dd></div>)}</dl>
+      </SectionFrame>
+    </div>
   );
 }

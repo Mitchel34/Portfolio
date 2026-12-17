@@ -1,54 +1,28 @@
 import type { ReactNode } from "react";
-
 import { Container } from "@/components/Container";
-import { type NoteItem, Notes } from "@/components/Notes";
-import { SectionHeader, type SectionHeaderProps } from "@/components/SectionHeader";
 import { cn } from "@/lib/utils";
 
-type SectionFrameProps = SectionHeaderProps & {
+type SectionFrameProps = {
   id?: string;
-  /** "ink" opens the section with a 1px foreground rule; "none" for the first block under a PageHeader. */
-  rule?: "ink" | "none";
-  /** Rendered in the body column below the header. */
+  label: string;
+  title: string;
+  lede?: string;
   children: ReactNode;
-  /** Optional Notes list rendered after the children. */
-  notes?: NoteItem[];
   className?: string;
-  bodyClassName?: string;
-  /** Accessible label for the section when it has no visible heading relationship (rarely needed). */
-  ariaLabel?: string;
+  wide?: boolean;
 };
 
-/**
- * Numbered editorial section: ink rule + Container + 12-column grid + SectionHeader + body column.
- */
-export function SectionFrame({
-  id,
-  rule = "ink",
-  children,
-  notes,
-  className,
-  bodyClassName,
-  ariaLabel,
-  ...header
-}: SectionFrameProps) {
+export function SectionFrame({ id, label, title, lede, children, className, wide }: SectionFrameProps) {
   return (
-    <section
-      id={id}
-      aria-label={ariaLabel}
-      className={cn(
-        "scroll-mt-20 pb-20 lg:pb-28",
-        rule === "ink" ? "border-t border-foreground pt-6 lg:pt-8" : "pt-2 lg:pt-4",
-        className,
-      )}
-    >
+    <section id={id} className={cn("page-section", className)}>
       <Container>
-        <div className="lg:grid lg:grid-cols-12 lg:gap-x-8">
-          <SectionHeader {...header} />
-          <div className={cn("mt-10 lg:col-span-10 lg:col-start-3 lg:mt-14", bodyClassName)}>
-            {children}
-            {notes && notes.length > 0 ? <Notes items={notes} /> : null}
-          </div>
+        <div className={wide ? "page-wide" : "page-columns"}>
+          <header>
+            <p className="mono-label text-primary">{label}</p>
+            <h2>{title}</h2>
+            {lede && <p className="text-muted-foreground">{lede}</p>}
+          </header>
+          <div className="section-body">{children}</div>
         </div>
       </Container>
     </section>
