@@ -9,6 +9,7 @@ import {
   type ChatMessage, type ChatSource, type ChatUsage,
 } from "../src/lib/chat";
 import { retrieveChatContext } from "../src/lib/chat-knowledge";
+import { containsResearchRanking } from "../src/lib/chat-answer";
 import { buildChatInstructions, MAX_CHAT_OUTPUT_TOKENS, providerMessages } from "../src/lib/chat-server";
 import { readChatStream } from "../src/lib/chat-stream";
 import { facts } from "../src/lib/facts";
@@ -60,7 +61,16 @@ function positive(value: string | undefined, label: string) {
 async function main() {
   if (!Object.hasOwn(cases, values.case)) throw new Error("Choose --case compare, followup or engineering.");
   const { messages, checks } = cases[values.case];
-  assert.equal(getPreparedChatAnswer(messages.at(-1)!.content, messages.slice(0, -1)), undefined, "Choose a generated question.");
+  const prepared = getPreparedChatAnswer(messages.at(-1)!.content, messages.slice(0, -1));
+  if (values.case === "compare") {
+    assert(prepared, "The research comparison must use the reviewed answer.");
+    assert.match(prepared.content, /correc[\s\S]*18 hours[\s\S]*mean absolute error/i);
+    assert.match(prepared.content, /matched hours 1–16.*NWM had higher mean Nash–Sutcliffe efficiency than all four DirectFlow models at Jefferson and Galax/);
+    assert(prepared.sources.some(s => s.href === facts.directFlow.assessment));
+    console.log(JSON.stringify({ case: values.case, mode: "prepared", sentRequests: 0, revision: facts.revision, text: prepared.content }));
+    return;
+  }
+  assert.equal(prepared, undefined, "Choose a generated question.");
   const context = retrieveChatContext(messages);
   const input = providerMessages(messages, context);
   // Reserve one token per UTF-8 byte plus a conservative message-envelope allowance.
@@ -114,6 +124,7 @@ async function main() {
     costUSDAtSuppliedRates: usage ? cost(usage.inputTokens, usage.outputTokens) : undefined,
   }));
   assert.ok(text.trim() && deltas > 0);
+  assert(!containsResearchRanking(text), "Model rankings require reviewed evidence.");
   assert.ok(sources.length && sources.every((source) => isTrustedChatHref(source.href)));
   assert.ok(getInlineChatHrefs(text).every((href) => sources.some((source) => source.href === href)));
   for (const check of checks) assert.match(text, check);

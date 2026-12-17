@@ -1,6 +1,6 @@
 /** Curated public facts shared by the site, guide and printable résumé. */
 export const facts = {
-  revision: "2026-12-17.1",
+  revision: "2026-12-17.2",
   reviewedAt: "2026-12-17",
   updated: "December 2026",
   ut: {

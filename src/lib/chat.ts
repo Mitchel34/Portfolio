@@ -191,6 +191,8 @@ const questions = {
   soil: "How much did soil moisture matter in the HYDRA correction study?",
   pooled: "How did HYDRA’s pooled squared error compare with NWM?",
   leads: "Which hours did HYDRA improve at?",
+  compareStudies: "How does the AGU26 HYDRA study differ from DirectFlow?",
+  tracks: "How do HYDRA, DirectFlow and NextGen differ?",
   directResults: "How did DirectFlow compare with NWM?",
   directModels: "How many DirectFlow models did he test?",
   directSoil: "Did DirectFlow isolate the effect of soil moisture?",
@@ -272,7 +274,7 @@ const usaaResult = work.usaa.metric.value;
 const answers: Record<QuestionID, PreparedChatAnswer> = {
   hydra: prepared("hydra",
     "HYDRA is Mitchel’s research into forecasting river flow. In the AGU26 study, he tested whether neural networks could correct National Water Model forecasts at three Appalachian gauges.\n\nDirectFlow predicts flow directly. NextGen is a separate project for building historical forecast datasets.",
-    [work.hydra.href, hydra.study], ["results", "directflow", "nextgen"]),
+    [work.hydra.href, hydra.study], ["results", "compareStudies", "nextgen"]),
   contribution: prepared("contribution",
     `Mitchel built data pipelines, trained neural networks to correct National Water Model forecasts and evaluated the corrections against USGS gauge readings. He presented [the AGU26 poster](${poster.pdf}) coauthored with ${poster.authors[1]} and ${poster.authors[2]}`,
     [hydra.code], ["method", "results"]),
@@ -285,6 +287,12 @@ const answers: Record<QuestionID, PreparedChatAnswer> = {
   soil: prepared("soil", studyAnswers.soil, [hydra.inputRemovals, hydra.methods], ["results", "pooled"]),
   pooled: prepared("pooled", studyAnswers.pooled, [hydra.code, hydra.study], ["results", "soil"]),
   leads: prepared("leads", studyAnswers.leads, [hydra.scores, work.hydra.href], ["method", "warnings"]),
+  tracks: prepared("tracks",
+    `The [AGU26 HYDRA study](${hydra.code}) learned corrections to National Water Model forecasts. [DirectFlow](${directFlow.assessment}) predicted discharge independently and used the national forecasts as a benchmark.\n\n[NextGen](${research.nextGenSoftware.href}) is a separate software project for planning historical forecast runs and checking their inputs. Its engineering tests don’t establish forecast accuracy.`,
+    [], ["compareStudies", "directResults", "nextgen"]),
+  compareStudies: prepared("compareStudies",
+    `In the [AGU26 study](${hydra.code}), neural networks corrected National Water Model (NWM) forecasts and at 18 hours lowered mean absolute error at Jefferson and Galax, with mixed results at Sugar Grove.\n\n[DirectFlow](${directFlow.assessment}) predicted flow independently, and over matched hours ${directFlow.matchedHours}, **NWM had higher mean Nash–Sutcliffe efficiency than all four DirectFlow models at Jefferson and Galax**, while the ranking at Sugar Grove depended on the model.`,
+    [hydra.scores, directFlow.peaks], ["directResults", "results", "nextgen"]),
   directResults: prepared("directResults", studyAnswers.directResults,
     [directFlow.assessment, directFlow.peaks], ["directModels", "results"]),
   directModels: prepared("directModels", studyAnswers.directModels,
@@ -506,6 +514,15 @@ export function getPreparedChatAnswer(question: string, history: readonly ChatMe
       /\b(?:warnings?|alerts?|evacuat\w*|lives|saved? (?:a )?life|(?:extra|additional|more|greater) lead[- ]time|lead[- ]time (?:gains?|benefits?)|lead[- ]time.*(?:buy|gain|save))\b/.test(query)) {
     return /^(?:did|does|can|could|has|have|is|are|was|were)\b/.test(query) ? answers.warnings : answers.warningTime;
   }
+  // Comparisons between the correction and direct-prediction experiments
+  // must keep the metric, benchmark, forecast horizon and winner together.
+  const comparison = /\b(?:compar\w*|contrast\w*|differ\w*|versus|vs|better|worse|higher|lower|scores?|results?|win|won|wins|beat|outperform\w*|nse)\b/;
+  const performance = /\bnwm\b|national water model|accurac|accurate|perform|assess|evaluat|did (?:it|they|the models?) do|scores?|results?|benchmark|rank|higher|lower|better|worse|more skill|less skill|stronger|weaker|best|worst|outscor|lagged|\bwon\b|win(?:s|ner|ning)?\b|lost|lead(?:s| time)?\b/;
+  if (topics.includes("nextgen") && topics.includes("directflow") && (comparison.test(query) || performance.test(query))) return answers.tracks;
+  if (topics.includes("directflow") && !topics.includes("nextgen") && (comparison.test(query) || performance.test(query)) &&
+      (topics.includes("hydra") || topics.includes("poster") || /\bagu(?:26)?\b|correct\w*|residual/.test(query))) {
+    return answers.compareStudies;
+  }
   const blanket = /every (?:site|gauge|lead)|everywhere|universally|always (?:won|beat|improve)/.test(query);
   const numeric = /\d+(?:\.\d+)?\s*(?:%|percent)/.test(query);
   if (topics.includes("nextgen") && !topics.includes("directflow") && !topics.includes("hydra") &&
@@ -513,8 +530,10 @@ export function getPreparedChatAnswer(question: string, history: readonly ChatMe
   if (topics.includes("directflow") && !topics.includes("hydra")) {
     if (/\bsoil\b|remov.*moisture/.test(query)) return answers.directSoil;
     if (/pool(?:ed|ing)|squared error|\bmse\b/.test(query)) return answers.directMetric;
-    if (/\b(?:180|36|fits|runs|checkpoints)\b|how many.*(?:models|assess)/.test(query)) return answers.directModels;
-    if (blanket || numeric || /beat|outperform|nse|all (?:sites?|gauges?)|won|sugar grove|galax|jefferson/.test(query)) return answers.directResults;
+    const count = /\b(?:180|36|fits|runs|checkpoints)\b|how many.*(?:models|assess)/.test(query);
+    if (blanket || numeric || /beat|outperform|nse|nash[- ]sutcliffe|all (?:sites?|gauges?)|won|sugar grove|galax|jefferson/.test(query) ||
+        (performance.test(query) && (!count || /nwm|national water model|accurate|perform|rank|score|compar|better|worse/.test(query)))) return answers.directResults;
+    if (count) return answers.directModels;
   } else if (!topics.includes("directflow") && (topics.includes("hydra") || topics.includes("poster"))) {
     if (/\bsoil\b|\b61\s*(?:%|percent)/.test(query) && /ablat|remov|leav|withhold|without|matter|change|effect|61/.test(query)) return answers.soil;
     if (/every (?:forecast )?(?:lead|hour)|all (?:\d+ )?(?:leads?|hours?)|which (?:hours?|leads?)|how .*by lead/.test(query)) return answers.leads;

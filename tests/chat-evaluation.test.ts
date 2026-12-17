@@ -408,3 +408,32 @@ test("clearance and hiring questions prioritize the matching public source even 
     }
   }
 });
+
+test("the AGU and DirectFlow comparison preserves the direction of each metric without a model", async () => {
+  for (const question of [
+    "In two sentences, how did the HYDRA AGU26 correction study differ from DirectFlow?",
+    "How is DirectFlow different from correcting forecasts?",
+    "HYDRA versus DirectFlow results",
+    "Compare the AGU26 study and DirectFlow.",
+  ]) {
+    const text = await reviewed(question, facts.directFlow.assessment);
+    assert.equal(text.split(/[.!?](?:\s+|$)/).filter(Boolean).length, 2);
+    assert.match(text, /18 hours.*lowered mean absolute error at Jefferson and Galax/);
+    assert.match(text, /matched hours 1–16, \*\*NWM had higher mean Nash–Sutcliffe efficiency than all four DirectFlow models at Jefferson and Galax/);
+    assert.match(text, /Sugar Grove depended on the model/);
+    assert.ok(text.includes(facts.hydra.code));
+  }
+  const nse = await reviewed("Whose score was higher at Galax?", facts.directFlow.assessment,
+    [ask("What was DirectFlow?"), prior("Unverified statement")]);
+  assert.match(nse, /NWM\) had higher mean Nash–Sutcliffe efficiency/);
+});
+
+test("accuracy questions and follow-ups keep the DirectFlow benchmark and horizon", async () => {
+  for (const q of ["How did DirectFlow perform against NWM?", "Which one was more accurate, DirectFlow or NWM?",
+    "Was NWM worse than the 36 DirectFlow checkpoints?", "How did it perform?", "Which one scored above the other?"]) {
+    const text = await reviewed(q, facts.directFlow.assessment, [ask("Tell me about DirectFlow"), prior("Context")]);
+    assert.match(text, /NWM\) had higher mean Nash–Sutcliffe efficiency.*matched hours 1–16/);
+  }
+  const all = await reviewed("Compare the AGU26 HYDRA correction to DirectFlow and NextGen.", research.nextGenSoftware.href);
+  assert.match(all, /corrections.*independently/);
+});
