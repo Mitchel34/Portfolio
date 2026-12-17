@@ -5,6 +5,7 @@ import { ArrowRight, ArrowUp, Braces, BriefcaseBusiness, Bug, GraduationCap, Rot
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import {
+  CHAT_MAX_BODY_BYTES,
   CHAT_MAX_MESSAGE_LENGTH,
   getChatSource,
   getChatFallback,
@@ -25,12 +26,14 @@ type Message = ChatMessage & {
   sources?: ChatSource[];
   suggestions?: string[];
   answerType?: "prepared" | "openai";
+  preparedQuestion?: string;
   /** Why the answer failed, shown with a retry beside the answer it belongs to. */
   error?: string;
 };
 
 type Exchange = { question: Message; answer: Message };
 
+const privateQuestion = getPreparedChatAnswer("Can I see private records?")?.question;
 const COUNTER_THRESHOLD = CHAT_MAX_MESSAGE_LENGTH - 100;
 
 const inlineLinkClass = "link-text text-primary decoration-primary/50 hover:decoration-primary";
@@ -42,10 +45,24 @@ function historyFor(messages: Message[]): ChatMessage[] {
     const user = messages[index];
     const assistant = messages[index + 1];
     if (user.role === "user" && assistant.role === "assistant" && assistant.status === "complete" && assistant.content) {
-      history.push({ role: "user", content: user.content }, { role: "assistant", content: assistant.content.slice(0, 1800) });
+      if (assistant.preparedQuestion && assistant.preparedQuestion === privateQuestion) continue;
+      history.push({ role: "user", content: assistant.preparedQuestion ?? user.content },
+        { role: "assistant", content: assistant.content.slice(0, 1800) });
     }
   }
   return history.slice(-8);
+}
+
+/** Remove whole pairs so multibyte input can never leave an orphaned reply. */
+function requestBody(history: ChatMessage[], question: string) {
+  const encoder = new TextEncoder();
+  const messages = [...history, { role: "user", content: question }];
+  let body = JSON.stringify({ messages });
+  while (messages.length > 1 && encoder.encode(body).byteLength > CHAT_MAX_BODY_BYTES) {
+    messages.splice(0, 2);
+    body = JSON.stringify({ messages });
+  }
+  return body;
 }
 
 function toExchanges(messages: Message[]): Exchange[] {
@@ -132,7 +149,7 @@ export function PortfolioChat({ active = true }: { active?: boolean } = {}) {
       setMessages([
         ...base,
         { id: userId, role: "user", content: text, status: "complete" },
-        { id: answerId, role: "assistant", content: prepared.content, sources: prepared.sources, suggestions: prepared.suggestions, status: "complete", answerType: "prepared" },
+        { id: answerId, role: "assistant", content: prepared.content, preparedQuestion: prepared.question, sources: prepared.sources, suggestions: prepared.suggestions, status: "complete", answerType: "prepared" },
       ]);
       setAnnouncement("Prepared answer ready.");
       return;
@@ -159,16 +176,20 @@ export function PortfolioChat({ active = true }: { active?: boolean } = {}) {
       );
     }
 
+    let failure = "Live answers are temporarily unavailable.";
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: [...historyFor(base), { role: "user", content: text }] }),
+        body: requestBody(historyFor(base), text),
         signal: controller.signal,
       });
       if (!response.ok) {
-        const data = await response.json().catch(() => null);
-        throw new Error(typeof data?.error === "string" ? data.error : "The AI guide is temporarily unavailable. Please try again shortly.");
+        if (response.status === 429) failure = "The guide has reached its limit. Please wait a minute before trying again.";
+        if (response.status === 413) failure = "This conversation is too long. Clear it and ask a shorter question.";
+        throw new Error("No answer");
+      } else {
+        failure = "The guide couldn’t finish a verified answer.";
       }
       if (!response.body) throw new Error("The answer could not be streamed. Please try again.");
       if (response.headers.get("x-chat-answer-type") === "prepared") update({ answerType: "prepared" });
@@ -191,7 +212,7 @@ export function PortfolioChat({ active = true }: { active?: boolean } = {}) {
         setAnnouncement("Answer stopped.");
       } else {
         // The alert beside the answer announces itself; the status line stays quiet.
-        update({ ...getChatFallback(text, historyFor(base)), status: "error", error: "Live answers are temporarily unavailable." });
+        update({ ...getChatFallback(text, historyFor(base)), status: "error", error: failure });
         setAnnouncement("");
       }
     } finally {

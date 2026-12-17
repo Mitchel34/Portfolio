@@ -28,7 +28,7 @@ function parseEvent(data: string): ChatStreamEvent {
       if (typeof event.text !== "string" || !event.text || event.text.includes("\0")) throw new Error(INVALID);
       return { type: "delta", text: event.text };
     case "sources": {
-      if (!Array.isArray(event.sources) || event.sources.length > 4) throw new Error(INVALID);
+      if (!Array.isArray(event.sources) || !event.sources.length || event.sources.length > 4) throw new Error(INVALID);
       const sources = event.sources.map(parseSource);
       if (new Set(sources.map((source) => source.href)).size !== sources.length) throw new Error(INVALID);
       if (event.suggestions === undefined) return { type: "sources", sources };
@@ -78,6 +78,7 @@ export async function readChatStream(
       sourcesSeen = true;
     }
     if (event.type === "delta") {
+      if (!sourcesSeen) throw new Error(INVALID);
       answer += event.text;
       if (answer.length > CHAT_MAX_ANSWER_LENGTH) throw new Error(INVALID);
     }
@@ -100,7 +101,7 @@ export async function readChatStream(
       }
       if (chunk.done) break;
     }
-    if (buffer.trim()) consume(buffer);
+    if (buffer.trim()) throw new Error(INVALID);
     if (!terminal) throw new Error("The connection ended before the answer finished. Please try again.");
     onEvent(terminal);
   } finally {

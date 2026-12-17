@@ -4,6 +4,8 @@ import test from "node:test";
 import { readChatStream } from "../src/lib/chat-stream";
 import type { ChatStreamEvent } from "../src/lib/chat";
 
+const sources = 'data: {"type":"sources","sources":[{"href":"/research","title":"Research"}]}\n\n';
+
 function chunked(text: string, size = 1) {
   const bytes = new TextEncoder().encode(text);
   return new ReadableStream<Uint8Array>({
@@ -16,16 +18,16 @@ function chunked(text: string, size = 1) {
 
 test("SSE survives byte-sized UTF-8 chunks, CRLF frames, and comments", async () => {
   const events: ChatStreamEvent[] = [];
-  await readChatStream(chunked(': keepalive\r\n\r\ndata: {"type":"delta","text":"Résumé 🌊"}\r\n\r\ndata: {"type":"done"}\r\n\r\n'), (event) => events.push(event));
-  assert.deepEqual(events, [{ type: "delta", text: "Résumé 🌊" }, { type: "done" }]);
+  await readChatStream(chunked(sources + ': keepalive\r\n\r\ndata: {"type":"delta","text":"Résumé 🌊"}\r\n\r\ndata: {"type":"done"}\r\n\r\n'), (event) => events.push(event));
+  assert.deepEqual(events.slice(1), [{ type: "delta", text: "Résumé 🌊" }, { type: "done" }]);
 });
 
 test("unexpected EOF cannot masquerade as a complete answer", async () => {
-  await assert.rejects(readChatStream(chunked('data: {"type":"delta","text":"Partial"}\n\n'), () => {}), /before the answer finished/);
+  await assert.rejects(readChatStream(chunked(sources + 'data: {"type":"delta","text":"Partial"}\n\n'), () => {}), /before the answer finished/);
 });
 
 test("provider error is surfaced even after partial answer text", async () => {
-  await assert.rejects(readChatStream(chunked('data: {"type":"delta","text":"Partial"}\n\ndata: {"type":"error","message":"Please retry."}\n\n', 13), () => {}), /Please retry/);
+  await assert.rejects(readChatStream(chunked(sources + 'data: {"type":"delta","text":"Partial"}\n\ndata: {"type":"error","message":"Please retry."}\n\n', 13), () => {}), /Please retry/);
 });
 
 test("malformed stream payload is rejected", async () => {
@@ -35,7 +37,7 @@ test("malformed stream payload is rejected", async () => {
 test("consumer failure cancels the network reader", async () => {
   let cancelled = false;
   const stream = new ReadableStream<Uint8Array>({
-    start(controller) { controller.enqueue(new TextEncoder().encode('data: {"type":"delta","text":"Hello"}\n\n')); },
+    start(controller) { controller.enqueue(new TextEncoder().encode(sources + 'data: {"type":"delta","text":"Hello"}\n\n')); },
     cancel() { cancelled = true; },
   });
   await assert.rejects(readChatStream(stream, () => { throw new Error("Consumer stopped"); }), /Consumer stopped/);
@@ -71,7 +73,7 @@ test("untrusted titles are replaced and unknown destinations or suggestions neve
 test("the terminal event must be last, unique and follow meaningful content", async () => {
   const delta = 'data: {"type":"delta","text":"Hello."}\n\n';
   const done = 'data: {"type":"done"}\n\n';
-  for (const bad of [done, delta + done + done, delta + done + delta, delta.repeat(301) + done]) {
+  for (const bad of [done, delta + done, sources + delta + done.trim(), sources + delta + done + done, sources + delta + done + delta, sources + delta.repeat(301) + done]) {
     const events: ChatStreamEvent[] = [];
     await assert.rejects(readChatStream(chunked(bad, 512), (event) => events.push(event)), /Invalid chat response/);
     assert.ok(!events.some((event) => event.type === "done"));

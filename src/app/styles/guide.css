@@ -19,7 +19,7 @@
 .guide-trigger:hover { background-color: var(--color-muted); }
 .guide-start svg:first-child { color: var(--color-primary); }
 .guide-long { display: none; }
-@media (min-width: 1200px) {
+@media (min-width: 1240px) {
   .guide-long { display: inline; }
   .mast-controls { gap: .43rem; }
 }
@@ -174,3 +174,28 @@
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .guide-dialog::backdrop { background-color: var(--color-background); backdrop-filter: none; }
 }
+
+.site-menu {
+  width: min(calc(100vw - 1.5rem), 31rem);
+  max-width: none;
+  margin: 1rem auto auto;
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  padding: .38rem;
+  border-radius: 2rem;
+  pointer-events: auto;
+  color: var(--color-foreground);
+  --glass-opacity: .91;
+  --glass-shadow: var(--dialog-shadow);
+}
+.site-menu::backdrop { background-color: rgb(6 19 35 / .38); }
+.site-menu > div { display: flex; flex-direction: column; max-height: calc(100dvh - 3rem); }
+.site-menu-head, .site-menu-social, .site-menu-items a, .site-menu-social a { display: flex; align-items: center; }
+.site-menu-head { justify-content: space-between; padding: .25rem .48rem .62rem .86rem; }
+.site-menu-items { padding: .55rem 1.28rem; min-height: 4rem; overflow-y: auto; background: var(--color-card); border-radius: 1.6rem; }
+.site-menu-items a { justify-content: space-between; font-size: 1.17rem; letter-spacing: -.026em; min-height: 3.5rem; font-weight: 500; }
+.site-menu-items a + a { border-top: 1px solid var(--color-border); }
+.site-menu-items a[aria-current], .site-menu-items a:hover { color: var(--color-primary); }
+.site-menu-social { padding: .35rem 1.25rem .13rem; gap: 1.5rem; }
+.site-menu-social a { font-size: .9rem; gap: .26rem; min-height: 2.7rem; }

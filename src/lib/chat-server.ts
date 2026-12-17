@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 
 import {
+  CHAT_MAX_BODY_BYTES as MAX_BODY_BYTES,
   CHAT_MAX_HISTORY_MESSAGES,
   CHAT_MAX_MESSAGE_LENGTH,
   CHAT_MAX_ANSWER_LENGTH,
@@ -14,7 +15,6 @@ import { retrieveChatContext } from "./chat-knowledge";
 import { resolveChatTopics } from "./chat-topics";
 import { facts } from "./facts";
 
-const MAX_BODY_BYTES = 16_384;
 export const MAX_CHAT_OUTPUT_TOKENS = 420;
 const UPSTREAM_TIMEOUT_MS = 25_000;
 const encoder = new TextEncoder();
@@ -144,7 +144,7 @@ export function providerMessages(messages: ChatMessage[], context: ChatContext):
   const latest = messages.at(-1)!;
   const previous = messages.at(-3);
   if (previous && !resolveChatTopics([latest]).length && context.topics.length) {
-    const prepared = getPreparedChatAnswer(previous.content);
+    const prepared = getPreparedChatAnswer(previous.content, messages.slice(0, -3));
     if (prepared) return [
       { role: "user", content: prepared.question },
       { role: "assistant", content: prepared.content },

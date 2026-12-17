@@ -1,5 +1,5 @@
 import type { ChatMessage } from "./chat";
-import { openSource } from "./content";
+import { openSource, site } from "./content";
 
 /** The browser and server use the same topics for follow-ups. A topic is never a URL. */
 export type ChatTopic =
@@ -23,6 +23,31 @@ const labNames: Record<string, RegExp> = {
   "batch-inference-contract-guard": /batch inference|contract guard|score vector|prediction id/,
   "agent-replay-bench": /agent replay|replay bench/,
 };
+
+export const isClearanceQuery = (query: string) => /\b(?:clearance|ts[\s/-]+sci)\b/.test(query);
+
+/** Prefer the exact public destination the visitor asked for. */
+export function contactIntent(query: string) {
+  if (/\blinked[ -]?in\b/.test(query)) return "linkedin";
+  if (/\bcalendly\b|\b(?:schedul\w*|book|set up|arrange|available for|grab)\b.*\b(?:call|coffee|chat|meeting|time slot|conversation)\b/.test(query)) return "schedule";
+  if (/\be-?mail\b|\b(?:reach|get in touch|connect with)\b/.test(query)) return "email";
+  // The last é is a Unicode letter, but JavaScript's ASCII word boundary misses it.
+  if (/(?:^|[^\p{L}])(?:r[eé]sum[eé]|cv)(?!\p{L})/u.test(query)) return "resume";
+  if (/\b(?:hiring|hire|hired|recruiter|jobs?|full[ -]?time)\b|roles? (?:is he|does he|is mitchel)|open to (?:work|roles)|(?:is he|is mitchel|his) availab/.test(query)) return "roles";
+  if (/\bcontact\b/.test(query)) return "contact";
+}
+
+export function contactSources(query: string): string[] {
+  const mail = `mailto:${site.email}`;
+  switch (contactIntent(query)) {
+    case "schedule": return [site.calendlyUrl, mail, "/contact"];
+    case "linkedin": return [site.linkedin, "/contact"];
+    case "email": return [mail, "/contact", site.calendlyUrl];
+    case "resume": return [site.resumeUrl, "/resume", "/contact"];
+    case "roles": return [mail, site.resumeUrl, "/contact"];
+    default: return ["/contact", mail, site.calendlyUrl, site.linkedin];
+  }
+}
 
 // Keep explicit entities ahead of broad terms like "model", "study", and "research".
 function namedTopics(query: string): ChatTopic[] {
@@ -52,16 +77,16 @@ function namedTopics(query: string): ChatTopic[] {
   if (/manuscript|publications?|paper|thesis|journal/.test(query)) topics.add("writing");
   if (/\bhydra\b|\bresidual|\bnwm\b|national water model|sugar grove|\bgalax\b|\bjefferson\b|flood warning/.test(query)) {
     const specific = topics.has("directflow") || topics.has("nextgen") || topics.has("poster");
-    if (!specific || /residual|\bcorrection|\bagu|versus|\bvs\b|differ|compar\w*|hydra (?:and|or) |(?:and|or) hydra\b/.test(query)) topics.add("hydra");
+    // Comparing DirectFlow with NWM names a benchmark, not the AGU study.
+    const both = /\bhydra\b/.test(query) && /versus|\bvs\b|differ|compar\w*|hydra (?:and|or) |(?:and|or) hydra\b/.test(query);
+    if (!specific || both || /residual|\bcorrection|\bagu/.test(query)) topics.add("hydra");
   }
   if (/\bagu(?:26| 2026)?\b/.test(query) && ![...topics].some((topic) => ["poster", "workshop", "hydra", "fellowship"].includes(topic))) {
     topics.add("poster").add("workshop");
   }
-  if (/air force|aviat|military|veteran|airlift|clearance|ts[\s/-]+sci/.test(query)) topics.add("service");
+  if (/air force|aviat|military|veteran|airlift/.test(query) || isClearanceQuery(query)) topics.add("service");
   if (/course|education|degree|ut austin|university|school|\bstudent\b|\bgpa\b|gradua|fall 2026|spring 2027|agentic software engineering|optimization/.test(query)) topics.add("education");
-  if (/\b(?:hiring|hire|hired|jobs?|contact|reach|email|availability|resume|résumé|linkedin|calendly)\b|roles? (?:is he|does he|is mitchel)|open to (?:work|roles)/.test(query)) {
-    topics.add("contact");
-  }
+  if (contactIntent(query)) topics.add("contact");
   if (/career|background|who is mitchel|tell me about (?:him|mitchel)\b/.test(query)) topics.add("background");
   if (!topics.size) {
     if (/client|small.business|website work|websites? for|web design/.test(query)) topics.add("greenspace");
@@ -90,7 +115,7 @@ export function resolveChatTopics(messages: readonly ChatMessage[]): ChatTopic[]
       if (pronoun && ["skills", "repositories"].includes(topics[0])) continue;
       // The two experiments share gauges, weather inputs and a benchmark. A gauge or
       // benchmark name alone cannot switch an ongoing DirectFlow discussion to AGU.
-      if (topics[0] === "hydra" && scope.includes("directflow") &&
+      if (topics[0] === "hydra" && (scope.includes("directflow") || scope.includes("nextgen")) &&
           !/\bhydra\b|\bagu|correction|residual/.test(query) &&
           /sugar grove|galax|jefferson|gauge|soil|nwm|national water model|lead[- ]time|streamflow|forecast/.test(query)) {
         continue;

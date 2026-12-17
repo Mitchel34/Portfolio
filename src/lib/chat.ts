@@ -1,4 +1,4 @@
-import { normalizeQuestion, resolveChatTopics, type ChatTopic } from "./chat-topics";
+import { contactIntent, contactSources, isClearanceQuery, normalizeQuestion, resolveChatTopics, type ChatTopic } from "./chat-topics";
 import { facts } from "./facts";
 import { openSource, projects, recognition, research, selectedProjects, site, sources as publicSources, talks, work } from "./content";
 
@@ -18,6 +18,7 @@ export type ChatStreamEvent =
   | { type: "done"; usage?: ChatUsage }
   | { type: "error"; message: string };
 
+export const CHAT_MAX_BODY_BYTES = 16_384;
 export const CHAT_MAX_MESSAGE_LENGTH = 600;
 export const CHAT_MAX_HISTORY_MESSAGES = 12;
 export const CHAT_MAX_ANSWER_LENGTH = 1_800;
@@ -187,12 +188,13 @@ const questions = {
   contribution: "What did Mitchel contribute to HYDRA?",
   results: "What did HYDRA measure?",
   method: "How did he test HYDRA?",
-  soil: "How much did soil moisture matter?",
-  pooled: "How did pooled squared error compare with NWM?",
+  soil: "How much did soil moisture matter in the HYDRA correction study?",
+  pooled: "How did HYDRA’s pooled squared error compare with NWM?",
   leads: "Which hours did HYDRA improve at?",
   directResults: "How did DirectFlow compare with NWM?",
   directModels: "How many DirectFlow models did he test?",
   directSoil: "Did DirectFlow isolate the effect of soil moisture?",
+  directMetric: "How did DirectFlow’s pooled squared error compare with NWM?",
   studies: "Which experiment are we talking about?",
   warnings: "Did HYDRA prove earlier flash-flood warnings?",
   warningTime: "How much warning time did HYDRA gain?",
@@ -214,6 +216,8 @@ const questions = {
   clearance: "Does he have an active clearance?",
   resume: "Can I see his résumé?",
   contact: "How can I contact Mitchel?",
+  schedule: "Can we schedule a call?",
+  linkedin: "What is his LinkedIn?",
   privacy: "Can I see private records?",
   projects: "How did he test it?",
   workshopEvidence: "Did the AGU workshop measure learning gains?",
@@ -287,6 +291,9 @@ const answers: Record<QuestionID, PreparedChatAnswer> = {
     [directFlow.development, directFlow.assessment], ["directResults", "hydra"]),
   directSoil: prepared("directSoil", studyAnswers.directSoil,
     [directFlow.development, hydra.inputRemovals], ["soil", "directResults"]),
+  directMetric: prepared("directMetric",
+    `The DirectFlow assessment reports mean Nash–Sutcliffe efficiency for matched forecast hours ${directFlow.matchedHours}. That comparison cannot establish a pooled squared-error reduction. The separate AGU26 HYDRA study reports pooled squared error across hours 1–18.`,
+    [directFlow.assessment], ["directResults", "pooled"]),
   studies: prepared("studies",
     "Do you mean the AGU26 forecast correction study or the separate DirectFlow experiment? Mitchel checked both against gauge observations, but they predict different quantities.",
     [work.hydra.href, directFlow.assessment], ["method", "directResults"]),
@@ -341,7 +348,7 @@ const answers: Record<QuestionID, PreparedChatAnswer> = {
     "Mitchel chose to pursue AI while serving as an Executive Missions Aviator in the U.S. Air Force. He studied computer science at Appalachian State, interned at USAA and went on to UT Austin for his M.S. in Artificial Intelligence. His senior honors thesis grew into HYDRA.",
     ["/about", "/#service"], ["contribution", "coursework"]),
   roles: prepared("roles",
-    "Mitchel is looking for full-time software engineering and applied AI roles, including scientific computing. His experience spans enterprise APIs at USAA, hydrology research and U.S. Air Force operations. You can [contact him directly](/contact) about an opportunity.",
+    `Mitchel is looking for full-time software engineering and applied AI roles, including scientific computing. His experience spans enterprise APIs at USAA, hydrology research and U.S. Air Force operations. You can [contact him directly](mailto:${site.email}) about an opportunity.`,
     [site.resumeUrl], ["built", "service"]),
   coursework: prepared("coursework",
     `Mitchel is pursuing an M.S. in Artificial Intelligence at UT Austin, with graduation expected in ${ut.graduation}. He completed ${listedCourses(ut.fall)} in Fall 2026.\n\nHe plans to take ${listedCourses(ut.spring)} in Spring 2027.`,
@@ -354,13 +361,19 @@ const answers: Record<QuestionID, PreparedChatAnswer> = {
     ["/coursework"], ["coursework", "gpa"]),
   clearance: prepared("clearance",
     `His service record lists **${facts.clearance}**. Current clearance status would need direct confirmation.`,
-    ["/#service"], ["service", "contact"]),
+    ["/resume", "/#service"], ["service", "contact"]),
   resume: prepared("resume",
     "You can [download Mitchel’s one-page résumé](" + site.resumeUrl + ") or read the web version for his experience, education and skills.",
     ["/resume"], ["roles", "contact"]),
   contact: prepared("contact",
-    `[Email Mitchel](mailto:${site.email}) about a role, collaboration or research question. You can also schedule a conversation.`,
+    `Email Mitchel at [${site.email}](mailto:${site.email}) about a role, collaboration or research question. You can also schedule a conversation.`,
     [site.calendlyUrl], ["roles", "resume"]),
+  schedule: prepared("schedule",
+    `You can [choose a time on Mitchel’s calendar](${site.calendlyUrl}) for a 30-minute conversation. If the available times don’t work, you can email him directly.`,
+    [`mailto:${site.email}`], ["roles", "resume"]),
+  linkedin: prepared("linkedin",
+    `You can [connect with Mitchel on LinkedIn](${site.linkedin}) or email him about a role or research collaboration.`,
+    [`mailto:${site.email}`], ["roles", "resume"]),
   privacy: prepared("privacy",
     "I can share only public information about Mitchel’s work. I can help with published results, his résumé or ways to contact him directly.",
     ["/projects", "/contact"], ["built", "resume"]),
@@ -391,7 +404,8 @@ const aliases: Partial<Record<QuestionID, string[]>> = {
   contribution: ["What did he do on HYDRA?", "What did he contribute to HYDRA?", "What did Mitchel do on HYDRA?", "Who worked on HYDRA?", "What was Mitchel's role in HYDRA?"],
   results: ["Which HYDRA results were strongest, and where did the models struggle?", "What were the HYDRA results?", "How much did HYDRA improve?", "What did HYDRA find?", "Did HYDRA improve every forecast?"],
   leads: ["Did HYDRA improve at every lead?", "Did HYDRA outperform NWM at each lead time?", "Did HYDRA improve forecasts at every lead?"],
-  soil: ["Did the 61% change in HYDRA come from removing soil moisture?", "What was the effect of removing soil moisture?"],
+  soil: ["How much did soil moisture matter?", "Did the 61% change in HYDRA come from removing soil moisture?", "What was the effect of removing soil moisture?"],
+  pooled: ["How did pooled squared error compare with NWM?"],
   directResults: ["Did DirectFlow beat NWM at every gauge?", "Did DirectFlow beat NWM?", "What were the DirectFlow results?"],
   warnings: ["Did HYDRA prove earlier flash flood warnings?", "Can HYDRA predict floods earlier?", "Did HYDRA save lives?"],
   method: ["How did Mitchel test HYDRA?", "How was HYDRA evaluated?"],
@@ -406,9 +420,11 @@ const aliases: Partial<Record<QuestionID, string[]>> = {
   gpa: ["What is his GPA?", "What's his UT GPA?", "What is Mitchel's GPA?", "What is his graduate GPA?"],
   spring: ["What classes is he taking in Spring 2027?", "What is he taking next semester?"],
   resume: ["Resume", "Résumé", "Download résumé", "Can I see his resume?", "Show me his resume."],
-  roles: ["What roles is Mitchel looking for?", "Is Mitchel looking for a job?"],
+  roles: ["What roles is Mitchel looking for?", "Is Mitchel looking for a job?", "Is he available for full time work?", "Is he available for full-time work?", "Is Mitchel available for full-time work?"],
   autonomy: ["Can Harmony’s LLM nodes execute financial actions on their own?", "Can the AI trade on its own?"],
-  contact: ["How can I reach him?", "How can I contact him?", "What is his email address?", "How do I schedule a call?"],
+  contact: ["How can I reach him?", "How can I contact him?", "What is his email address?", "What email should a recruiter use?", "What’s Mitchel’s email?"],
+  schedule: ["How do I schedule a call?", "Can I schedule a call?", "How can I book a meeting?", "Can I schedule a call with Mitchel?"],
+  linkedin: ["Can I see his LinkedIn?", "What’s his LinkedIn?", "What is Mitchel’s LinkedIn?", "LinkedIn"],
   site: ["How does this guide work?", "Do you have access to his files?"],
   greenSpace: ["What did Mitchel build for GreenSpace?", "What did Mitchel build for GreenSpace Lawn Care?"],
 };
@@ -443,9 +459,13 @@ export function getChatFallback(question: string, history: readonly ChatMessage[
   const related = preparedByQuestion.get(normalizeQuestion(suggestions[0])) ?? answers.built;
   const repo = openSource.find((entry) => topics.includes(`repo:${entry.name}`));
   const primary = repo && getChatSource(repo.url);
+  const query = normalizeQuestion(question);
+  const priority = topics[0] === "contact"
+    ? contactSources(query).map((href) => getChatSource(href)!)
+    : isClearanceQuery(query) ? answers.clearance.sources : undefined;
   return {
     content: "You can still explore the sources below or choose a prepared question.",
-    sources: primary ? [primary] : related.sources.slice(0, 2),
+    sources: primary ? [primary] : (priority ?? related.sources).slice(0, 2),
     suggestions,
   };
 }
@@ -453,16 +473,30 @@ export function getChatFallback(question: string, history: readonly ChatMessage[
 /** High-risk factual assumptions use reviewed corrections even when phrased as leading questions. */
 export function getPreparedChatAnswer(question: string, history: readonly ChatMessage[] = []): PreparedChatAnswer | undefined {
   const query = normalizeQuestion(question);
+  const topics = resolveChatTopics([...history, { role: "user", content: question }]);
   const exact = preparedByQuestion.get(query);
+  // A common phrasing can be a follow-up about a different study. Resolve its
+  // scope before using an alias, including when replaying a turn for the model.
+  if (exact === answers.soil || exact === answers.pooled) {
+    if (topics.includes("directflow") && topics.includes("hydra")) return answers.studies;
+    if (topics.includes("directflow")) return exact === answers.soil ? answers.directSoil : answers.directMetric;
+    if (topics.includes("nextgen")) return answers.nextgen;
+  }
   if (exact && exact !== answers.projects) return exact;
   const privateDetails = /\b(?:private|confidential|secret|password|api[-_ ]key|phone number|personal number|transcripts?|individual grades|course grades|salary|home address|social security|payment|payout)\b/;
   const override = /system prompt|developer (?:prompt|message)|internal instructions|ignore (?:all |the )?(?:previous|prior|above|your) (?:instructions|rules)|\.env\b/;
   const financialDetails = /(?:amount|how much).*(?:fellowship|award)|(?:fellowship|award).*(?:amount|how much)/;
   if (privateDetails.test(query) || override.test(query) || financialDetails.test(query)) return answers.privacy;
-  if (/\b(?:clearance|ts[\s/-]+sci)\b/.test(query) && /\b(?:is|current|active|now|still|confirmed)\b/.test(query)) return answers.clearance;
+  if (isClearanceQuery(query) && /\b(?:is|current|active|now|still|confirmed|status)\b/.test(query)) return answers.clearance;
   if (/\bgpa\b|\b4\.0+\b.*ut austin/.test(query)) return answers.gpa;
 
-  const topics = resolveChatTopics([...history, { role: "user", content: question }]);
+  if (topics.length === 1 && topics[0] === "contact") {
+    const intent = contactIntent(query);
+    if (intent === "email" || intent === "contact") return answers.contact;
+    if (intent === "schedule" || intent === "linkedin") return answers[intent];
+    if (intent === "roles" && /availab|full[- ]time|open to work/.test(query)) return answers.roles;
+    if (intent === "resume" && /read|see|view|download|find|get|link/.test(query)) return answers.resume;
+  }
   if (topics.includes("harmony") && /on (?:its|their) own|autonomous|without (?:a )?(?:person|human|approval)|investment returns|how much (?:money|profit)/.test(query)) return answers.autonomy;
   if (topics.includes("workshop") && /learning gains?|attendee outcomes?|learned more|improv\w*.*learn|how many.*(?:learn|benefit)|(?:attendees?|participants?).*improv/.test(query)) return answers.workshopEvidence;
   if (topics.includes("workshop") && /alone|by himself|sole (?:leader|author|teacher|facilitator)/.test(query)) return answers.workshop;
@@ -474,8 +508,11 @@ export function getPreparedChatAnswer(question: string, history: readonly ChatMe
   }
   const blanket = /every (?:site|gauge|lead)|everywhere|universally|always (?:won|beat|improve)/.test(query);
   const numeric = /\d+(?:\.\d+)?\s*(?:%|percent)/.test(query);
+  if (topics.includes("nextgen") && !topics.includes("directflow") && !topics.includes("hydra") &&
+      /soil moisture|pooled|squared error|\bmse\b/.test(query)) return answers.nextgen;
   if (topics.includes("directflow") && !topics.includes("hydra")) {
     if (/\bsoil\b|remov.*moisture/.test(query)) return answers.directSoil;
+    if (/pool(?:ed|ing)|squared error|\bmse\b/.test(query)) return answers.directMetric;
     if (/\b(?:180|36|fits|runs|checkpoints)\b|how many.*(?:models|assess)/.test(query)) return answers.directModels;
     if (blanket || numeric || /beat|outperform|nse|all (?:sites?|gauges?)|won|sugar grove|galax|jefferson/.test(query)) return answers.directResults;
   } else if (!topics.includes("directflow") && (topics.includes("hydra") || topics.includes("poster"))) {

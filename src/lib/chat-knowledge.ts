@@ -3,7 +3,7 @@ import {
   openSource, projects, recognition, research, sectionCopy, selectedProjects, service, site, talks, toolkit, work,
 } from "./content";
 import { chatFollowUps, chatSources, getChatSource, studyAnswers, type ChatMessage, type ChatSource } from "./chat";
-import { normalizeQuestion, resolveChatTopics, type ChatTopic } from "./chat-topics";
+import { contactSources, isClearanceQuery, normalizeQuestion, resolveChatTopics, type ChatTopic } from "./chat-topics";
 import { facts } from "./facts";
 
 /** Audit view of the versioned public snapshot. Only selected records go to the model. */
@@ -89,7 +89,9 @@ function topicRecord(topic: ChatTopic, query: string): TopicRecord {
     case "directflow":
       return {
         evidence: { ...direct, measured: studyAnswers.directResults, stages: studyAnswers.directModels, jointInputs: studyAnswers.directSoil, status: "Saved checkpoints evaluated. Scientific review continues." },
-        hrefs: code ? [direct.href, direct.assessmentHref] : [direct.assessmentHref, direct.peaksHref, facts.directFlow.development, "/research"],
+        hrefs: code ? [direct.href, direct.assessmentHref]
+          : /soil|ablat|development|fits|180/.test(query) ? [facts.directFlow.development, direct.assessmentHref]
+          : [direct.assessmentHref, direct.peaksHref, facts.directFlow.development, "/research"],
       };
     case "nextgen":
       return { evidence: research.nextGenSoftware, hrefs: [research.nextGenSoftware.href] };
@@ -129,13 +131,16 @@ function topicRecord(topic: ChatTopic, query: string): TopicRecord {
       return { evidence: project, hrefs: project?.href ? [project.href, "/resume"] : ["/resume"] };
     }
     case "service":
-      return { evidence: { record: service.record, duties: service.duties, stats: service.stats, lessons: service.lessons }, hrefs: ["/#service", "/about"] };
+      return {
+        evidence: { record: service.record, duties: service.duties, stats: service.stats, lessons: service.lessons },
+        hrefs: isClearanceQuery(query) ? ["/resume", "/#service"] : ["/#service", "/about"],
+      };
     case "education":
       return { evidence: { education, coursework }, hrefs: ["/coursework", "/resume"] };
     case "contact":
       return {
         evidence: { opportunities: sectionCopy.contact.lede, location: site.location, publicEmail: site.email, timezone: site.timezone, skills: focusAreas },
-        hrefs: ["/resume", "/contact", site.resumeUrl],
+        hrefs: contactSources(query),
       };
     case "background":
       return { evidence: { biography: about.summary, workingStyle: about.values }, hrefs: ["/about", "/resume"] };
