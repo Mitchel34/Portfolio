@@ -1,23 +1,19 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
 
-import { StatusLabel } from "@/components/StatusLabel";
+import { site } from "@/lib/content";
 import { Button } from "@/components/ui/Button";
 
 type FormState = "idle" | "submitting" | "success" | "error";
 
-const EASE: [number, number, number, number] = [0.2, 0.7, 0.2, 1];
-
 const labelClass = "mono-label text-muted-foreground";
 const inputClass =
-  "h-11 w-full rounded-[2px] border border-input bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60";
+  "h-11 w-full rounded-md border border-input bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60";
 const textareaClass =
-  "min-h-40 w-full resize-y rounded-[2px] border border-input bg-card px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60";
+  "min-h-40 w-full resize-y rounded-md border border-input bg-card px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60";
 
 export function ContactForm() {
-  const reduce = useReducedMotion();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
@@ -26,7 +22,6 @@ export function ContactForm() {
   const [errorMessage, setErrorMessage] = useState("");
 
   const isSubmitting = formState === "submitting";
-  const initial = reduce ? false : { opacity: 0, y: 12 };
 
   function validate(): string | null {
     if (!name.trim()) return "Name is required.";
@@ -57,7 +52,7 @@ export function ContactForm() {
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
+      if (!res.ok || data?.success !== true) throw new Error(data?.error ?? "I couldn’t confirm your message. Please try again.");
 
       setFormState("success");
       setName("");
@@ -74,13 +69,8 @@ export function ContactForm() {
 
   if (formState === "success") {
     return (
-      <motion.div
-        initial={initial}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: EASE }}
-        className="border-y border-border py-6"
-      >
-        <StatusLabel status="delivered" prefix="Message sent" />
+      <div className="border-y border-border py-6">
+        <p role="status" className="text-title">Message sent</p>
         <p className="mt-2 text-body-sm text-muted-foreground">Thanks for reaching out. I’ll get back to you soon.</p>
         <button
           type="button"
@@ -89,15 +79,14 @@ export function ContactForm() {
         >
           Send another message
         </button>
-      </motion.div>
+      </div>
     );
   }
 
   return (
-    // Server-rendered visible; the entrance is the CSS `rise`, so the form works before hydration.
     <form
       onSubmit={handleSubmit}
-      className="rise max-w-2xl space-y-5"
+      className="max-w-2xl space-y-5"
     >
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-1.5">
@@ -106,6 +95,7 @@ export function ContactForm() {
           </label>
           <input
             id="cf-name"
+            required
             type="text"
             autoComplete="name"
             value={name}
@@ -121,6 +111,7 @@ export function ContactForm() {
           </label>
           <input
             id="cf-email"
+            required
             type="email"
             autoComplete="email"
             value={email}
@@ -153,6 +144,7 @@ export function ContactForm() {
         </label>
         <textarea
           id="cf-message"
+          required
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           disabled={isSubmitting}
@@ -164,7 +156,7 @@ export function ContactForm() {
 
       {formState === "error" && (
         <p role="alert" className="text-footnote text-primary">
-          {errorMessage}
+          {errorMessage} <a className="link-text" href={"mailto:" + site.email}>{site.email}</a>
         </p>
       )}
 
