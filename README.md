@@ -49,7 +49,7 @@ With the local production server running, use `npm run check:site` and `npm run 
 
 Keep spending and access controls in the provider dashboard. The request limiter operates per server instance. The separate administrative budget utility changes provider settings and is outside normal setup and verification.
 
-The Vercel Git integration builds previews from branches and production from `master`. Compare the preview with the tested revision, review links and both themes, then verify the deployment revision and PDF hashes on the public domain after release.
+GitHub uses `master` as its default branch. The December 2026 Vercel configuration names `main` as the production branch, so a merge to `master` creates a preview. Check the current project settings and production alias before a release. Verify the exact merged revision on its preview, promote it to production when authorized, then confirm the domain, revision, PDFs and guide again with production settings.
 
 ## Design and assets
 
