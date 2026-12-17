@@ -49,7 +49,7 @@ function HydraFeature() {
         </div>
 
         <div className="min-w-0 border-t border-river-border lg:col-span-6 lg:border-t-0 lg:border-l">
-          <AsciiStreamflow embedded className="h-full" note={hydra.sceneNote} />
+          <AsciiStreamflow embedded className="h-full" note="Illustration" />
         </div>
       </div>
     </article>

@@ -15,7 +15,7 @@ export function CourseworkList({ items }: { items: CourseworkItem[] }) {
               <h3 className="text-body font-medium text-foreground">{course.title}</h3>
               <StatusLabel
                 status={courseEvidenceStatus(course.status)}
-                suffix={course.status === "Fall 2026" ? "Fall 2026" : undefined}
+                suffix={course.term}
               />
             </div>
             <p className="mt-2 max-w-[65ch] text-body-sm text-muted-foreground">{course.description}</p>

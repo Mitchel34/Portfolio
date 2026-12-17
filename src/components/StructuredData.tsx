@@ -1,10 +1,11 @@
-import { site } from "@/lib/content";
+import { almaMater, coursework, recognition, site } from "@/lib/content";
 import { absoluteUrl } from "@/lib/seo";
 import { SchemaScript } from "@/components/SchemaScript";
 
 const personJsonLd = {
   "@context": "https://schema.org",
   "@type": "Person",
+  "@id": absoluteUrl("/#person"),
   name: site.name,
   url: site.url,
   image: absoluteUrl("/images/mitchel-carson-headshot.jpg"),
@@ -12,13 +13,14 @@ const personJsonLd = {
   description: site.summary,
   email: site.email,
   sameAs: [site.github, site.linkedin],
+  award: recognition.map(({ title, organization, year }) => `${title}, ${organization} (${year})`),
   affiliation: {
     "@type": "CollegeOrUniversity",
-    name: "University of Texas at Austin",
+    name: coursework.institution,
   },
   alumniOf: {
     "@type": "CollegeOrUniversity",
-    name: "Appalachian State University",
+    name: almaMater,
   },
   homeLocation: {
     "@type": "Place",
@@ -28,7 +30,8 @@ const personJsonLd = {
     "Software engineering",
     "Applied AI",
     "Scientific computing",
-    "Watershed and streamflow forecasting",
+    "Streamflow forecasting",
+    "National Water Model forecast correction",
     "Deep learning",
     "State-space and attention sequence models",
     "Leakage-aware temporal evaluation",
@@ -40,6 +43,7 @@ const personJsonLd = {
 const websiteJsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
+  "@id": absoluteUrl("/#website"),
   name: site.name,
   url: site.url,
   description: site.summary,
@@ -52,11 +56,8 @@ const profilePageJsonLd = {
   name: `${site.name} Portfolio`,
   url: site.url,
   description: site.summary,
-  mainEntity: {
-    "@type": "Person",
-    name: site.name,
-    url: site.url,
-  },
+  mainEntity: { "@id": personJsonLd["@id"] },
+  isPartOf: { "@id": websiteJsonLd["@id"] },
 };
 
 export function StructuredData() {

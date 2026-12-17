@@ -10,7 +10,7 @@ import { createPageMetadata } from "@/lib/seo";
 export const metadata: Metadata = createPageMetadata({
   title: "Coursework",
   description:
-    "Completed and current graduate artificial intelligence coursework for Mitchel Carson's UT Austin M.S. AI program.",
+    "Completed and planned graduate artificial intelligence coursework for Mitchel Carson's UT Austin M.S. AI program.",
   pathname: "/coursework",
   keywords: [
     "UT Austin M.S. AI",
@@ -34,7 +34,7 @@ export default function CourseworkPage() {
         <PageHeader
           label="Coursework"
           title="Graduate coursework"
-          lede="The foundations behind my work in applied AI: learning algorithms, language models, optimization, and responsible deployment."
+          lede="My graduate work at UT Austin spans machine learning, optimization, language models and responsible AI."
           meta={
             <span className="mono-label text-muted-foreground">
               {coursework.institution} · {coursework.program}
@@ -42,12 +42,12 @@ export default function CourseworkPage() {
           }
         />
 
-        <SectionFrame rule="none" label="Fall 2026" title="What I’m studying now">
-          <CourseworkList items={coursework.current} />
+        <SectionFrame rule="none" label="Completed" title="Seven courses completed">
+          <CourseworkList items={coursework.completed} />
         </SectionFrame>
 
-        <SectionFrame label="Completed" title="The foundations">
-          <CourseworkList items={coursework.completed} />
+        <SectionFrame label="Spring 2027" title="Planned coursework">
+          <CourseworkList items={coursework.planned} />
         </SectionFrame>
       </div>
     </>
