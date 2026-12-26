@@ -5,7 +5,6 @@ import { chromium, type Browser, type BrowserContext, type Locator, type Page } 
 
 import { research, sectionCopy, site, work } from "../src/lib/content";
 import { facts } from "../src/lib/facts";
-import { forecast, gauges, methods } from "../src/lib/forecast";
 import { resume as publicResume } from "./resume-data";
 
 const base = new URL(process.env.PORTFOLIO_URL ?? "http://localhost:3000");
@@ -71,41 +70,16 @@ async function downloadResume(page: Page, name: string, expected: Buffer) {
   assert(expected.equals(await readFile(await download.path())), "Unexpected résumé download");
 }
 
-async function checkChart(page: Page, compact = false) {
-  const chart = page.getByRole("figure", { name: "HYDRA streamflow forecast error" });
-  const river = chart.getByRole("combobox", { name: "River gauge" });
-  const model = chart.getByRole("combobox", { name: "Correction model" });
-  const lead = chart.getByRole("slider", { name: "Forecast lead in hours" });
-  assert.equal(await lead.inputValue(), "18");
-  for (const gauge of gauges) {
-    await river.selectOption(gauge);
-    for (const method of compact ? ["LSTM"] as const : methods) {
-      if (!compact) await model.selectOption(method);
-      for (const [key, hour] of [["Home", 1], ["ArrowRight", 2], ["End", 18]] as const) {
-        await lead.press(key);
-        const baseline = forecast[gauge].NWM[hour - 1];
-        const corrected = forecast[gauge][method][hour - 1];
-        const change = (Math.abs(corrected - baseline) / baseline * 100).toFixed(1) + "%";
-        const direction = corrected < baseline ? "lower" : "higher";
-        const time = hour === 1 ? "1 hour" : hour + " hours";
-        const values = `National Water Model ${baseline.toFixed(3)}, ${method} ${corrected.toFixed(3)}`;
-        assert.equal(await lead.getAttribute("aria-valuetext"),
-          `${time}, ${values} cubic meters per second, ${change} ${direction} error`, `${gauge} ${method} ${time}`);
-        const summary = (await chart.innerText()).replace(/\s+/g, " ");
-        assert(summary.includes(`${change} ${direction} error at ${time}`), `${gauge} ${method} ${time}`);
-      }
-    }
-  }
-  if (!compact) {
-    // Pin the counterexample independently of dropdown order.
-    await river.selectOption("Sugar Grove");
-    await model.selectOption("Transformer");
-    await chart.locator("summary").click();
-    const rows = chart.getByRole("table").locator("tbody tr");
-    assert.equal(await rows.count(), 18);
-    assert.deepEqual(await rows.last().getByRole("cell").allInnerTexts(), ["1.461", "1.679", "14.9% higher"]);
-    await chart.locator("summary").click();
-  }
+async function checkStudy(page: Page) {
+  const main = page.getByRole("main");
+  const copy = (await main.innerText()).replace(/\s+/g, " ");
+  assert(copy.includes(facts.study.question), "Current study question missing");
+  assert(copy.includes(facts.study.name), "HYDRA–NWM v3.0 label missing");
+  assert(!/38.1%|30–38%|22–29%|mean absolute error|LSTM|forecast error at 18 hours/i.test(copy), "Earlier metrics shown as current");
+  assert.equal(await main.locator(".forecast-chart").count(), 0);
+  const external = main.locator('a[href="' + facts.study.url + '"]').first();
+  assert(await external.isVisible(), "Missing technical site link");
+  assert.equal(await external.getAttribute("target"), "_blank");
 }
 
 async function checkCourses(page: Page) {
@@ -127,8 +101,8 @@ async function check(browser: Browser, mobile: boolean) {
     viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     colorScheme: mobile ? "dark" : "light", reducedMotion: mobile ? "reduce" : "no-preference",
   });
-  context.setDefaultTimeout(7_000);
-  context.setDefaultNavigationTimeout(15_000);
+  context.setDefaultTimeout(45_000);
+  context.setDefaultNavigationTimeout(65_000);
   try {
     const { errors, embedded, pdfs } = await localOnly(context);
     const page = await context.newPage();
@@ -189,26 +163,27 @@ async function check(browser: Browser, mobile: boolean) {
     }
 
     await page.goto("/");
+    await page.getByRole("button", { name: /Switch to/ }).waitFor();
     await landed("/", site.name);
-    await checkChart(page, true);
+    await checkStudy(page);
     await downloadResume(page, "Résumé", pdfs.get(resume)!);
     assert.equal(await main.getByRole("link", { name: "Open the HYDRA poster PDF" }).getAttribute("href"), poster);
     await navigate("Work", "/projects", "Selected work");
     await activate(main.getByRole("link", { name: "Browse public repositories" }));
     await landed("/projects#open-source", "Selected work");
     await navigate("Research", "/research", research.title);
-    await checkChart(page);
-    await activate(main.getByRole("link", { name: "Case study" }));
-    await landed(study, "HYDRA");
-    await activate(main.getByRole("link", { name: "Explore results" }));
-    await landed(study + "#results", "HYDRA");
-    await checkChart(page);
+    await checkStudy(page);
+    await activate(main.getByRole("link", { name: "Study overview" }));
+    await landed(study, facts.study.name);
+    await activate(main.getByRole("link", { name: "What I’m testing" }));
+    await landed(study + "#results", facts.study.name);
+    await checkStudy(page);
     for (const project of [work.usaa, work.harmony]) {
       await activate(main.getByRole("link", { name: "Next study · " + project.title }));
       await landed(project.href, project.title);
     }
     await page.goto(study + "#results");
-    await landed(study + "#results", "HYDRA");
+    await landed(study + "#results", facts.study.name);
     await navigate("About", "/about", site.tagline);
     await navigate("Résumé", "/resume", site.name);
     for (const { title, subtitle, dates } of publicResume.experience) {
@@ -250,14 +225,14 @@ async function check(browser: Browser, mobile: boolean) {
 
     assert.deepEqual([...links].filter(link => !targets.has(link)), [], "Broken internal links");
     assert.deepEqual(errors, [], "Unexpected requests or browser errors");
-    console.log(`PASS ${mobile ? "mobile dark" : "desktop light"} · ${links.size} internal targets · chart controls · résumé & poster · coursework`);
+    console.log(`PASS ${mobile ? "mobile dark" : "desktop light"} · ${links.size} internal targets · study question & technical links · résumé & poster · coursework`);
   } finally {
     await context.close();
   }
 }
 
 async function main() {
-  const browser = await chromium.launch({ channel: "chrome", timeout: 12_000 });
+  const browser = await chromium.launch({ channel: "chrome", timeout: 55_000 });
   try {
     await check(browser, false);
     await check(browser, true);

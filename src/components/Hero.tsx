@@ -2,7 +2,7 @@ import Image from "next/image";
 import { ArrowDownToLine, Github, Linkedin, MapPin, Sparkles } from "lucide-react";
 
 import { Container } from "@/components/Container";
-import { ForecastChart } from "@/components/ForecastChart";
+import { StudyOverview } from "@/components/StudyOverview";
 import { hero, site } from "@/lib/content";
 
 export function Hero() {
@@ -34,7 +34,7 @@ export function Hero() {
           </div>
         </div>
         <div className="intro-figure">
-          <ForecastChart compact />
+          <StudyOverview />
         </div>
       </Container>
     </section>

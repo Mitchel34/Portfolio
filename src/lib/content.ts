@@ -1,6 +1,6 @@
 import { facts } from "./facts";
 
-const { ut, hydra, poster, workshop, fellowship } = facts;
+const { ut, hydra, poster, workshop, fellowship, study } = facts;
 const { mae18 } = hydra;
 const list = new Intl.ListFormat("en-US");
 export const almaMater = "Appalachian State University";
@@ -11,9 +11,9 @@ export const site = {
   headline: "Software Engineer · Applied AI & Scientific Computing",
   tagline: "From Air Force Two to applied AI.",
   summary:
-    "Mitchel Carson is a software engineer, UT Austin graduate student in artificial intelligence and U.S. Air Force veteran. He researches streamflow forecasting through HYDRA, leads engineering at Ari Integrated Holdings and built customer data tools at USAA.",
+    "Mitchel Carson is a software engineer, UT Austin graduate student in artificial intelligence and U.S. Air Force veteran. He studies whether HYDRA can flag dangerous floods earlier without too many false alarms, leads engineering at Ari Integrated Holdings and built customer data tools at USAA.",
   metaDescription:
-    "Explore Mitchel Carson’s work in software engineering and applied AI, from HYDRA streamflow forecasts to customer data tools at USAA.",
+    "Explore Mitchel Carson’s work in software engineering and applied AI, from HYDRA–NWM v3.0 flood forecasting to customer data tools at USAA.",
   schemaJobTitle: "Software engineer",
   focusLine: "Air Force veteran · Applied AI · Scientific computing",
   runningHead: "Mitchel Carson · Portfolio",
@@ -142,7 +142,7 @@ export type SitePage = { label: string; href: string; description: string };
 export const sitePages: SitePage[] = [
   { label: "About", href: "/about", description: "The longer story and how I work" },
   { label: "Projects", href: "/projects", description: "Case studies and public code" },
-  { label: "Research", href: "/research", description: "HYDRA in full" },
+  { label: "Research", href: "/research", description: "Flood forecasting, presentations and writing" },
   { label: "Coursework", href: "/coursework", description: "UT Austin M.S. AI courses" },
   { label: "Résumé", href: "/resume", description: "PDF, experience, education" },
   { label: "Contact", href: "/contact", description: "Form and scheduling" },
@@ -162,7 +162,7 @@ export const sitePages: SitePage[] = [
 
 export const hero = {
   eyebrow: "Software engineer · Austin, Texas",
-  statement: "With HYDRA, I test when local data can improve river forecasts.",
+  statement: "I build software and study how to spot dangerous floods sooner.",
   background: "I’m an Air Force veteran pursuing an M.S. in Artificial Intelligence at UT Austin.",
 };
 
@@ -178,7 +178,7 @@ export type SectionCopy = { title: string; lede?: string };
 export const sectionCopy = {
   work: {
     title: "Selected work",
-    lede: "I’ve built tools to evaluate streamflow forecasts, resolve customer record mismatches and review automated decisions.",
+    lede: "I build tools to evaluate flood forecasts, resolve customer record mismatches and review automated decisions.",
   },
   research: {
     title: "Research and talks",
@@ -309,15 +309,14 @@ export const story: StoryChapter[] = [
 
 export const work = {
   hydra: {
-    kicker: "Research",
+    kicker: "Flood forecasting",
     title: "HYDRA",
-    subtitle: "Can local observations improve a national forecast?",
-    summary:
-      "I tested whether deep learning could correct streamflow forecasts at three Appalachian gauges. Two saw substantial improvements at 18 hours. The third showed why a model needs local testing.",
+    studyName: study.name,
+    subtitle: "How much time would people have to act?",
+    summary: "I compare National Water Model forecasts with river observations to see which dangerous floods we could catch earlier and how often we’d raise a false alarm.",
     status: "in-progress" as EvidenceStatus,
-    href: "/projects/hydra-temporal",
-    linkLabel: "Case study",
-    codeHref: hydra.code,
+    href: study.overview,
+    linkLabel: "Study overview",
   },
   usaa: {
     kicker: "Industry",
@@ -483,7 +482,7 @@ export const about = {
     },
     {
       title: "Look for the exception",
-      description: "Two gauges showed lower error at 18 hours. The third told a different story. I show all three.",
+      description: "A forecast can look good on average and miss the flood that matters most. I look closely at those misses.",
     },
   ],
 };
@@ -502,51 +501,33 @@ export const sources = {
 } as const;
 
 const resultsAt18 = `At 18 hours, all three models lowered mean absolute error relative to the National Water Model by ${mae18.jefferson} at Jefferson and ${mae18.galax} at Galax.`;
-const forecastLimit = "Earlier flash-flood warnings are a research goal. This study measured streamflow error and did not test when people received warnings.";
+const floodQuestions = [
+  { title: "Time to act", detail: "How much time would people have to move to safety before dangerous flooding begins?" },
+  { title: "Missed floods", detail: "Which of the most hazardous floods would still arrive without enough warning?" },
+  { title: "False alarms", detail: "How often would the forecast call for action when the river never reaches a dangerous level?" },
+];
 
 export const projects: Project[] = [
   {
     slug: "hydra-temporal",
-    title: "HYDRA",
-    subtitle: "Local corrections to National Water Model forecasts",
+    title: study.name,
+    subtitle: "Can flood forecasts give people more time to act?",
     status: "Active",
-    summary:
-      "I tested three neural networks against USGS gauge observations. At 18 hours, all three improved forecasts at Jefferson and Galax, with mixed results at Sugar Grove.",
-    problem:
-      "Can recent river observations and local weather forecasts tell us where a national streamflow forecast will miss?",
-    impact:
-      "I built the data pipelines, trained models and compared forecasts against gauge readings. I presented our three-gauge study at AGU26 in San Francisco.",
-    approach: [
-      "I matched each National Water Model (NWM) forecast to observed flow at the same gauge and hour. Subtracting the forecast from the observation gave the model a correction to learn.",
-      "I tested an LSTM, a GRU with forecast convolutions and a temporal Transformer at each site, then compared their predictions with the original NWM forecasts.",
-      "To learn which inputs mattered, I retrained the models with one group of predictors removed at a time.",
-    ],
-    stack: ["Python", "PyTorch", "USGS", "NWM", "HRRR", "LSTM", "GRU", "Transformer"],
-    results: [resultsAt18, mae18.sugarGrove],
-    learnings: [
-      "Averages can hide a reversal. At Sugar Grove the Transformer made the 18-hour forecast worse, even though it helped at the other two gauges.",
-      forecastLimit,
-    ],
+    summary: work.hydra.summary,
+    problem: study.question,
+    impact: "I build the software that brings together National Water Model v3.0 forecasts, weather data and river gauge observations. I test whether machine learning can identify the most hazardous floods sooner.",
+    approach: floodQuestions.map(item => item.detail),
+    stack: ["Flood forecasting", "Machine learning", "National Water Model v3.0"],
+    results: [study.limits],
+    learnings: ["An early signal is only useful if it leaves time to act and people can trust it."],
     caseStudy: {
-      architecture: [
-        "Each network used a week of hourly gauge history, the NWM forecast, weather predictions and initial soil moisture from the High-Resolution Rapid Refresh (HRRR) model.",
-        "For each hour from 1 to 18, the network predicted a correction that we added to the NWM value. It could move that forecast up or down.",
-      ],
-      reliability: [
-        `We developed models on the first year of records and evaluated them from ${hydra.period}. Earlier work had already used that evaluation period.`,
-        "We compared forecasts at matching lead times and averaged the scores across three training seeds. Shared storms limit how far these results generalize.",
-      ],
-      delivery: [
-        `I presented poster ${poster.code} at AGU26. My coauthors were ${poster.authors[1]} and ${poster.authors[2]}`,
-        "The public study includes the model code, score tables and instructions for regenerating the tables from the archived results.",
-      ],
+      architecture: ["I compare forecasts with the flows recorded by river gauges during storms."],
+      reliability: [study.limits],
+      delivery: ["I presented an earlier HYDRA study at AGU26 in San Francisco."],
     },
     links: [
-      { label: "Poster (PDF)", href: poster.pdf },
-      { label: "Interactive figures", href: hydra.study },
-      { label: "AGU study code", href: hydra.code },
-      { label: "Scores by lead time", href: hydra.scores },
-      { label: "Methods", href: sources.methods },
+      { label: "Technical research", href: study.url },
+      { label: "AGU26 poster", href: poster.pdf },
       { label: "Research and talks", href: "/research" },
     ],
   },
@@ -662,17 +643,15 @@ export function getProjectPrimaryExternalLink(project: Project) {
   return getProjectRepositoryUrl(project) ?? project.links?.find((link) => isExternalLink(link.href))?.href;
 }
 
-/** The AGU study, independent DirectFlow experiment and NextGen software have separate evidence. */
+/** The current study leads. The prior AGU work has its own evidence and time window. */
 export const research = {
-  reviewedAt: facts.reviewedAt,
-  title: "HYDRA streamflow research",
-  status: "AGU26 study presented · Research ongoing",
-  summary:
-    "HYDRA began with a question about rivers in the southern Appalachians. Can a model learn from recent gauge readings and local weather to improve National Water Model streamflow forecasts?",
-  scopeNote: forecastLimit,
-  figures: {
-    explorer: "Mean absolute error at three gauges, compared with the original National Water Model forecasts. Lower error means the predictions were closer to the observed flow.",
-  },
+  reviewedAt: study.reviewedAt,
+  title: study.name,
+  status: "Ongoing research",
+  summary: study.summary,
+  scopeNote: study.limits,
+  floodQuestions,
+  // Historical AGU26 context for visitors explicitly asking about the poster.
   architecture: [
     "Each network learned the difference between a USGS gauge observation and the National Water Model (NWM) forecast for that hour. Adding the predicted difference to NWM yielded a local forecast.",
     "We paired 168 hours of gauge history and NWM forecasts with weather predictions and initial soil moisture from the High-Resolution Rapid Refresh (HRRR) model.",
@@ -710,10 +689,10 @@ export const research = {
     href: sources.nextGen,
   },
   links: [
-    { label: "HYDRA case study", href: "/projects/hydra-temporal" },
+    { label: "HYDRA study overview", href: study.overview },
     { label: "AGU26 poster (PDF)", href: poster.pdf },
     { label: "AGU study code", href: hydra.code },
-    { label: "Interactive figures", href: hydra.study },
+    { label: "Technical research on hydramodel.ai", href: study.url },
     { label: "Scores by lead time", href: hydra.scores },
     { label: "Input removal results", href: sources.inputRemovals },
     { label: "Methods and reproducibility", href: sources.methods },
@@ -758,7 +737,7 @@ export const openSource: OpenSourceEntry[] = [
     kind: "maintained",
     group: "Research code",
     note: `AGU26 · ${poster.code}`,
-    what: "Learn local corrections to National Water Model forecasts for three Appalachian gauges.",
+    what: "Study local river forecasts for the earlier AGU26 poster.",
     why: "The published tables show where each model improved forecasts and where it increased error.",
     evidence: [
       { label: "Scores by lead time", href: hydra.scores },
@@ -805,7 +784,7 @@ export const openSource: OpenSourceEntry[] = [
     language: "Python",
     kind: "maintained",
     group: "Research code",
-    what: "Direct hourly streamflow forecasting with LSTM, Transformer, GRU–Transformer, and Mamba2–Transformer models in PyTorch.",
+    what: "Predict river flow directly in a separate forecasting experiment.",
     why: "The assessment and peak analysis trace where the direct forecasts missed extreme flows.",
     evidence: [
       { label: "Saved-model assessment", href: sources.assessment },
@@ -1031,8 +1010,8 @@ export const discussions = {
       groundedIn: "/research",
     },
     {
-      title: "Local forecast errors",
-      prompt: "Why did the same three models help at two gauges and struggle at a third?",
+      title: "Time to act",
+      prompt: "How much time could a flood forecast give people to act, and how often would it raise a false alarm?",
       groundedIn: "/projects/hydra-temporal",
     },
     {
@@ -1063,14 +1042,12 @@ export type ExperienceItem = {
 
 export const experience: ExperienceItem[] = [
   {
-    role: "Machine Learning Researcher · HYDRA",
+    role: "Machine Learning Researcher · " + study.name,
     org: almaMater,
     period: "2025 – present",
     highlights: [
-      "Built Python and Google Cloud workflows to align river observations, weather data and National Water Model forecasts. Trained neural networks to correct those forecasts at three Appalachian gauges.",
-      resultsAt18,
-      mae18.sugarGrove,
-      "Compared four architectures across 180 training runs in DirectFlow, a separate study of direct streamflow prediction.",
+      "Built Python and Google Cloud workflows to align river observations, weather data and National Water Model forecasts.",
+      "Testing whether machine learning can identify dangerous floods earlier while keeping false alarms manageable.",
       `Presented poster ${poster.code} at AGU26 and co-led an ${workshop.hours}-hour research workshop with ${workshop.coLead}.`,
     ],
   },

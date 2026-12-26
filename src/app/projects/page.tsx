@@ -12,7 +12,7 @@ import { absoluteUrl, createPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = createPageMetadata({
   title: "Projects",
-  description: "Engineering case studies by Mitchel Carson, including local corrections to National Water Model forecasts, USAA customer data and Harmony’s human approval workflow.",
+  description: "Engineering case studies by Mitchel Carson, including HYDRA–NWM v3.0 flood forecasting, USAA customer data and Harmony’s human approval workflow.",
   pathname: "/projects",
   keywords: ["AI projects", "forecasting projects", "software engineering portfolio projects"],
 });

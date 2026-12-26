@@ -19,7 +19,7 @@ export function WorkSection() {
               <ProjectArtwork slug={item.href.split("/").at(-1)!} />
               <div className="work-info">
                 <p className="mono-label">{item.kicker}</p>
-                <h3><Link href={item.href}>{item.title} <ArrowUpRight size={23} aria-hidden="true" /></Link></h3>
+                <h3><Link href={item.href}>{"studyName" in item ? item.studyName : item.title} <ArrowUpRight size={23} aria-hidden="true" /></Link></h3>
                 <p>{item.summary}</p>
                 {"metric" in item && <p className="work-impact">{item.metric.value} {item.metric.label}</p>}
               </div>
