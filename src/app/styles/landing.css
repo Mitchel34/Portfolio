@@ -95,7 +95,7 @@
   .intro-bio { margin-top: .9rem; max-width: 49ch; }
   .intro-links { margin-top: 1.3rem; }
   .hero-surface, .dark .hero-surface { background-color: var(--color-background); }
-  .hero-surface::before, .hero-surface::after { bottom: 21rem; }
+  .hero-surface::before, .hero-surface::after { bottom: 17rem; }
   .hero-surface::before { background-position: 46% bottom; }
   .hero-surface::after { background: linear-gradient(#f5f9fc15, #f5f9fc9e 65%, #f5f9fc58 74%, transparent 94%); }
   .dark .hero-surface::after { background: linear-gradient(#061826ec, #0b1f34dc 60%, #17335230 91%, transparent); }

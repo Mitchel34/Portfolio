@@ -49,6 +49,12 @@ export function contactSources(query: string): string[] {
   }
 }
 
+// A benchmark, input or gauge can occur in more than one study. The version
+// and conference names are stronger evidence than those shared terms.
+const currentStudy = /\bv(?:ersion *)?3(?:\.0)?\b|\b(?:nwm|hydra|national water model)[ -]3\.0\b|\b(?:current|ongoing|new|latest) (?:hydra|study|research)\b/;
+const earlierMetric = /sugar grove|\bgalax\b|\bjefferson\b|soil moisture|remov\w*.*soil|squared error|absolute error|\b(?:mse|mae)\b|61\s*(?:%|percent)/;
+const floodStudy = /streamflow|forecast|hydrolog|helene|watershed|research|gauge|lead[- ]time|flood|false[- ]alarms?|protective action|time to act|technical study|\bwater\b/;
+
 // Keep explicit entities ahead of broad terms like "model", "study", and "research".
 function namedTopics(query: string): ChatTopic[] {
   const topics = new Set<ChatTopic>();
@@ -72,16 +78,18 @@ function namedTopics(query: string): ChatTopic[] {
   if (/direct[ -]?flow/.test(query)) topics.add("directflow");
   if (/next[ -]?gen|reforecast software/.test(query)) topics.add("nextgen");
   if (/workshop|arroyo hondo|co[- ]?facilitat|\bsciws10\b|\b(?:teach|taught)\b.*\bagu/.test(query)) topics.add("workshop");
-  if (/poster|h51p|\bagu(?:26| 2026)?\b.*(?:present|hydra)/.test(query)) topics.add("poster");
+  const conference = /\bagu(?:26| 2026)?\b/.test(query);
+  const poster = /poster|h51p|(?:previous|earlier|original|historical) hydra|hydra correction study/.test(query) ||
+    (conference && /present|hydra|nwm|forecast|correction|study|project|results?|soil|direct[ -]?flow/.test(query) && !topics.has("workshop"));
+  if (poster) topics.add("poster");
   if (/fellowship|bridges|recognition|award/.test(query)) topics.add("fellowship");
   if (/manuscript|publications?|paper|thesis|journal/.test(query)) topics.add("writing");
-  if (/\bhydra\b|\bresidual|\bnwm\b|national water model|sugar grove|\bgalax\b|\bjefferson\b|flood warning/.test(query)) {
-    const specific = topics.has("directflow") || topics.has("nextgen") || topics.has("poster");
-    // Comparing DirectFlow with NWM names a benchmark, not the AGU study.
+  if (/\bhydra\b|hydramodel\.ai|\bresidual|\bnwm\b|national water model/.test(query) || currentStudy.test(query)) {
+    const related = topics.has("directflow") || topics.has("nextgen");
     const both = /\bhydra\b/.test(query) && /versus|\bvs\b|differ|compar\w*|hydra (?:and|or) |(?:and|or) hydra\b/.test(query);
-    if (!specific || both || /residual|\bcorrection|\bagu/.test(query)) topics.add("hydra");
+    if (currentStudy.test(query) || (!poster && (!related || both))) topics.add("hydra");
   }
-  if (/\bagu(?:26| 2026)?\b/.test(query) && ![...topics].some((topic) => ["poster", "workshop", "hydra", "fellowship"].includes(topic))) {
+  if (conference && ![...topics].some((topic) => ["poster", "workshop", "hydra", "fellowship"].includes(topic))) {
     topics.add("poster").add("workshop");
   }
   if (/air force|aviat|military|veteran|airlift/.test(query) || isClearanceQuery(query)) topics.add("service");
@@ -92,12 +100,12 @@ function namedTopics(query: string): ChatTopic[] {
     if (/client|small.business|website work|websites? for|web design/.test(query)) topics.add("greenspace");
     if (/graphql|spring boot|java\b|production api|enterprise|troubleshoot/.test(query)) topics.add("usaa");
     if (/extreme (?:event|peak)|peak diagnostics/.test(query)) topics.add("directflow");
-    if (/streamflow|forecast|hydrolog|helene|watershed|research|gauge|soil moisture|lead[- ]time|flood warnings?|\bwater\b/.test(query)) topics.add("hydra");
+    if (floodStudy.test(query) || earlierMetric.test(query)) topics.add("hydra");
     if (/\b(?:decision|autonomy|trading|finance|approval)\b/.test(query)) topics.add("harmony");
     if (/github|repos|open.source|maze|bayesian/.test(query)) topics.add("repositories");
     if (/skills?|toolkit|tech stack|languages|frameworks|programming|what does he use/.test(query)) topics.add("skills");
     if (/projects?|engineering (?:samples?|example)|what (?:has|did) (?:mitchel|he) (?:build|make|ship)/.test(query)) topics.add("overview");
-    if (/\bstud(?:y|ies|ied|ying)\b/.test(query.replace(/\bcase[ -]+stud(?:y|ies)\b/g, ""))) topics.add("education");
+    if (!topics.size && /\bstud(?:y|ies|ied|ying)\b/.test(query.replace(/\b(?:case[ -]+|the |this |that |his )stud(?:y|ies)\b/g, ""))) topics.add("education");
   }
   return [...topics];
 }
@@ -112,12 +120,10 @@ export function resolveChatTopics(messages: readonly ChatMessage[]): ChatTopic[]
     if (!topics.length) continue;
     if (scope.length && topics.length === 1) {
       const pronoun = /\b(?:it|that|those|this|its|they|there|them|their|both|other)\b/.test(query);
-      if (pronoun && ["skills", "repositories"].includes(topics[0])) continue;
-      // The two experiments share gauges, weather inputs and a benchmark. A gauge or
-      // benchmark name alone cannot switch an ongoing DirectFlow discussion to AGU.
-      if (topics[0] === "hydra" && (scope.includes("directflow") || scope.includes("nextgen")) &&
-          !/\bhydra\b|\bagu|correction|residual/.test(query) &&
-          /sugar grove|galax|jefferson|gauge|soil|nwm|national water model|lead[- ]time|streamflow|forecast/.test(query)) {
+      if (pronoun && ["skills", "repositories", "overview"].includes(topics[0]) && !/all .*projects/.test(query)) continue;
+      if (topics[0] === "hydra" && scope.some(topic => ["directflow", "nextgen", "poster"].includes(topic)) &&
+          !currentStudy.test(query) && !/\bhydra\b|hydramodel\.ai|\bagu|correction|residual/.test(query) &&
+          (earlierMetric.test(query) || /soil|nwm|national water model|forecast|gauge|streamflow|lead[- ]time/.test(query))) {
         continue;
       }
       if (pronoun && /\b(?:compare|contrast|versus|vs|different|differ|relate|similar|than)\b/.test(query)) {
@@ -125,7 +131,14 @@ export function resolveChatTopics(messages: readonly ChatMessage[]): ChatTopic[]
         continue;
       }
     }
-    scope = topics;
+    // A named historical measurement can stand on its own, but cannot turn
+    // a question about the current study into a claim about the conference.
+    if (topics.length === 1 && topics[0] === "hydra" && earlierMetric.test(query) &&
+        !currentStudy.test(query) && !scope.includes("hydra")) {
+      scope = ["poster"];
+    } else {
+      scope = topics;
+    }
   }
   return scope;
 }

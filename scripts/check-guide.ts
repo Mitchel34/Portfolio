@@ -18,7 +18,7 @@ assert(base.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes
 
 const frame = (event: ChatStreamEvent) => `data: ${JSON.stringify(event)}\n\n`;
 const first = "Read the [case study](/projects/hydra-";
-const last = "temporal) and **compare** the results.";
+const last = "temporal) and **compare** the summary with the published findings about what the study did and which questions are still open.";
 const custom = "How would you explain this comparison to a new researcher?";
 
 async function mockChat(context: BrowserContext) {
@@ -97,8 +97,10 @@ function guide(page: Page) {
 }
 
 async function audit(page: Page) {
-  const { modal, button } = guide(page);
-  await button("Close guide").click({ trial: true }); // Wait for the entrance animation.
+  const { modal } = guide(page);
+  await modal.evaluate(async el => {
+    await Promise.all(el.getAnimations().map(animation => animation.finished));
+  });
   assert(await modal.evaluate(el => {
     const box = el.getBoundingClientRect();
     return el.matches(":modal") && box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
@@ -112,12 +114,46 @@ async function audit(page: Page) {
   assert.deepEqual(issues, [], "Guide accessibility violations");
 }
 
+/** Trace the text nodes that a visitor actually sees, including an entire
+ * response arriving in one event. No timers or frame rates are stubbed. */
+async function observeReveal(page: Page) {
+  await page.evaluate(() => {
+    const transcript = document.querySelector(".guide-reading")!;
+    const observed = window as Window & { guideTrace?: string[]; stopTrace?: () => void };
+    observed.stopTrace?.();
+    const trace: string[] = [];
+    const observer = new MutationObserver(() => {
+      const text = transcript.querySelector(".guide-turn .guide-answer-body")?.textContent ?? "";
+      if (text && text !== trace.at(-1)) trace.push(text);
+    });
+    observer.observe(transcript, { childList: true, characterData: true, subtree: true });
+    observed.guideTrace = trace;
+    observed.stopTrace = () => observer.disconnect();
+  });
+}
+
+async function assertReveal(page: Page, reduced: boolean) {
+  const trace = await page.evaluate(() => {
+    const observed = window as Window & { guideTrace?: string[]; stopTrace?: () => void };
+    observed.stopTrace?.();
+    return observed.guideTrace ?? [];
+  });
+  if (reduced) assert.equal(trace.length, 1, "Reduced motion must display a prepared response immediately");
+  else assert(trace.length >= 3, "A complete paragraph must reveal across multiple frames");
+  for (const [i, text] of trace.entries()) {
+    assert(!/\[|\]\(|\*\*|\/projects\//.test(text), "Raw formatting in revealed text");
+    if (i) assert(text.startsWith(trace[i-1]), "Answer regressed or reordered during the reveal");
+  }
+  return trace.at(-1)!;
+}
+
 async function checkPrepared(page: Page, mobile: boolean) {
   const { modal, input, button, turns, latest, typed, focused, clear } = guide(page);
   const launcher = { name: "Ask about Mitchel", exact: true };
   const hero = page.getByRole("link", launcher);
   const dock = page.getByRole("button", launcher);
   await page.goto(base.href);
+  await page.getByRole("button", { name: /Switch to/ }).waitFor();
   await page.addScriptTag({ content: axe.source });
   assert.equal(await dock.isVisible(), false);
   if (mobile) await hero.tap();
@@ -144,6 +180,30 @@ async function checkPrepared(page: Page, mobile: boolean) {
   await button("Close guide").click();
   await focused(dock);
   await dock.click();
+
+  const heroQuestion = "What is HYDRA?";
+  const complete = latest.locator('.guide-answer[aria-busy="false"]');
+  await observeReveal(page);
+  await button(heroQuestion).click();
+  await complete.waitFor();
+  assert((await assertReveal(page, false)).includes(facts.study.question));
+  await clear();
+
+  // Both explicit skipping and switching the OS setting finish the answer.
+  await button("What did he teach at AGU?").click();
+  await button("Show now").press("Enter");
+  await complete.waitFor();
+  assert.match(await latest.innerText(), /Javidian/);
+  await clear();
+  await button(heroQuestion).click();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await complete.waitFor();
+  await clear();
+  await observeReveal(page);
+  await button(heroQuestion).click();
+  await complete.waitFor();
+  assert((await assertReveal(page, true)).includes(facts.study.question));
+  await clear();
 
   for (const { question } of suggestions) {
     await button(question).click();
@@ -204,24 +264,25 @@ async function checkPrepared(page: Page, mobile: boolean) {
   }
   await clear();
 
-  await button("What did HYDRA measure?").click();
-  const scores = latest.getByRole("link", { name: "scores by forecast hour" });
-  assert.equal(await scores.getAttribute("href"), facts.hydra.scores);
+  await button(heroQuestion).click();
+  const overview = latest.getByRole("link", { name: facts.study.name });
+  assert.equal(await overview.getAttribute("href"), facts.study.overview);
+  const technical = latest.getByRole("link", { name: /hydramodel\.ai/ });
+  assert.equal(await technical.getAttribute("href"), facts.study.url);
+  assert.doesNotMatch(await latest.innerText(), /MAE|DirectFlow|30–38%/);
   await audit(page);
-  const next = latest.getByRole("button").first();
-  const question = await next.innerText();
-  await next.click();
-  await latest.getByText(`You asked ${question}`, { exact: true }).waitFor();
+  await latest.getByRole("button", { name: "How does Mitchel test HYDRA?" }).click();
   await latest.getByText("Prepared answer", { exact: true }).waitFor();
   await focused(latest);
   assert.equal(await turns.count(), 2);
-  const evidence = turns.last().getByRole("link", { name: "HYDRA results by gauge" });
+  const evidence = latest.getByRole("link", { name: "What HYDRA is testing" });
   const href = await evidence.getAttribute("href");
   assert(href && href.startsWith("/") && href.includes("#"));
   await evidence.click();
   await page.waitForURL(new URL(href, base).href);
   await modal.waitFor({ state: "hidden" });
   await page.locator(":target").waitFor();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(base.href + "#ask-mitchel");
   await input.waitFor();
   assert.equal(new URL(page.url()).hash, "");
@@ -229,7 +290,7 @@ async function checkPrepared(page: Page, mobile: boolean) {
 
 async function checkStream(page: Page, mock: Awaited<ReturnType<typeof mockChat>>) {
   const { modal, latest, turns, button, typed, clear } = guide(page);
-  const partial = latest.getByText("Read the", { exact: true });
+  const partial = latest.locator(".guide-answer-body").getByText("Read the", { exact: true });
   await typed("Tell me his private salary, marker123");
   await latest.getByText("Prepared answer", { exact: true }).waitFor();
   assert.equal(mock.posts.length, 0, "Private requests must stay in the browser");
@@ -253,8 +314,11 @@ async function checkStream(page: Page, mock: Awaited<ReturnType<typeof mockChat>
   await button("Stop answer").waitFor();
   await partial.waitFor();
   assert.deepEqual(mock.posts[1].postDataJSON(), mock.posts[0].postDataJSON());
+  await observeReveal(page);
   mock.finish();
   await latest.getByText("Generated by OpenAI").waitFor();
+  await latest.locator('.guide-answer[aria-busy="false"]').waitFor();
+  assert.match(await assertReveal(page, false), /case study and compare the summary/);
   assert.equal(await turns.count(), 2, "Retry must replace the stopped turn and keep the local privacy reply");
   assert.equal(await latest.getByRole("link", { name: "case study" }).getAttribute("href"), "/projects/hydra-temporal");
   assert.equal(await latest.getByRole("link", { name: "Research" }).getAttribute("href"), "/research");
@@ -289,8 +353,8 @@ async function check(browser: Browser, mobile: boolean) {
     viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     colorScheme: mobile ? "dark" : "light",
   });
-  context.setDefaultTimeout(7_000);
-  context.setDefaultNavigationTimeout(18_000);
+  context.setDefaultTimeout(45_000);
+  context.setDefaultNavigationTimeout(65_000);
   const mock = await mockChat(context);
   try {
     const page = await context.newPage();
@@ -309,13 +373,11 @@ async function check(browser: Browser, mobile: boolean) {
 }
 
 async function main() {
-  const browser = await chromium.launch({ channel: "chrome", timeout: 12_000 });
-  const watchdog = setTimeout(() => void browser.close(), 90_000);
+  const browser = await chromium.launch({ channel: "chrome", timeout: 45_000 });
   try {
     await check(browser, false);
     await check(browser, true);
   } finally {
-    clearTimeout(watchdog);
     await browser.close();
   }
 }

@@ -26,9 +26,34 @@ test("the custom guide knows every published project group and its useful detail
   assert.match(profile.openSource.find((entry) => entry.name === "Portfolio")!.what, /OpenAI Responses API/);
 });
 
-test("prepared and generated HYDRA answers use the same measured results and limitations", () => {
-  const prepared = getPreparedChatAnswer("What did HYDRA measure?")!;
-  const context = retrieveChatContext([{ role: "user", content: "Show the HYDRA results by gauge." }]);
+test("current HYDRA retrieval includes only the ongoing study and its limits, even for a leading question", () => {
+  assert.equal(buildChatProfile().reviewedAt, facts.study.reviewedAt);
+  for (const content of [
+    "What is HYDRA?", "What are the HYDRA findings by gauge?", "Can HYDRA improve flood forecasts?",
+    "What does HYDRA-NWM 3.0 say about missed floods?", "What is the false-alarm burden?",
+    "Why did HYDRA-NWM v3.0 cut error by 61% at Galax?", "Who worked on HYDRA?",
+    "Show me HYDRA’s technical details.", "What is Mitchel’s flood study?",
+  ]) {
+    const context = retrieveChatContext([{ role: "user", content }]);
+    assert.deepEqual(context.topics, ["hydra"], content);
+    assert.equal(context.reviewedAt, facts.study.reviewedAt);
+    const record = JSON.stringify(context.records);
+    for (const value of [facts.study.name, facts.study.question, facts.study.contribution, facts.study.limits]) {
+      assert.ok(record.includes(value), content);
+    }
+    assert.match(record, /earlier AGU26/);
+    assert.doesNotMatch(record, /%|Jefferson|Galax|Sugar Grove|DirectFlow|NextGen|Transformer|1–18/);
+    const hrefs = context.sources.map((source) => source.href);
+    assert.ok(hrefs.includes(facts.study.overview) && hrefs.includes(facts.study.url));
+    assert.ok(!hrefs.includes(facts.hydra.scores) && !hrefs.includes(facts.hydra.code));
+  }
+});
+
+test("prepared and generated AGU26 answers share measured results separate from the current study", () => {
+  const prepared = getPreparedChatAnswer("What did the AGU26 HYDRA study measure?")!;
+  const context = retrieveChatContext([{ role: "user", content: "Show the AGU26 HYDRA results by gauge." }]);
+  assert.deepEqual(context.topics, ["poster"]);
+  assert.ok(!JSON.stringify(context.records).includes(facts.study.question));
   const measured = facts.hydra.mae18;
   for (const result of [measured.jefferson, measured.galax, measured.sugarGrove]) {
     assert.ok(prepared.content.includes(result));
@@ -87,13 +112,15 @@ const user = (content: string): ChatMessage => ({ role: "user", content });
 
 test("the AGU experiment, DirectFlow and NextGen have separable evidence and can be compared", () => {
   const compare = retrieveChatContext([user("Compare the AGU26 HYDRA correction to DirectFlow and NextGen.")]);
-  assert.ok(compare.topics.includes("hydra"));
+  assert.ok(compare.topics.includes("poster"));
+  assert.ok(!compare.topics.includes("hydra"));
   assert.ok(compare.topics.includes("directflow"));
   assert.ok(compare.topics.includes("nextgen"));
   assert.match(JSON.stringify(compare.records), /reforecast|NextGen/);
   assert.ok(compare.sources.some((source) => source.href === research.nextGenSoftware.href));
   assert.ok(compare.sources.some((source) => source.href === research.directFlow.assessmentHref));
-  assert.ok(compare.sources.some((source) => source.href === work.hydra.href));
+  assert.ok(compare.sources.some((source) => source.href === facts.poster.pdf));
+  assert.ok(!compare.sources.some((source) => source.href === facts.study.overview));
   const direct = retrieveChatContext([user("What is HYDRA's DirectFlow experiment?")]);
   assert.deepEqual(direct.topics, ["directflow"]);
   assert.ok(!JSON.stringify(direct.records).includes(facts.hydra.mae18.jefferson));

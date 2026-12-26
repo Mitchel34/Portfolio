@@ -1,6 +1,7 @@
 /** Curated public facts shared by the site, guide and printable résumé. */
 export const facts = {
-  revision: "2026-12-17.2",
+  revision: "2026-12-26.1",
+  // Date of the full profile and its reproducible résumé snapshot.
   reviewedAt: "2026-12-17",
   updated: "December 2026",
   ut: {
@@ -34,6 +35,18 @@ export const facts = {
     url: "https://studio.m-anage.com/agu/agu26/meetingapp.cgi/Paper/2094875",
     pdf: "/hydra-agu26.pdf",
   },
+  /** The current question. The conference study and DirectFlow have separate evidence below. */
+  study: {
+    reviewedAt: "2026-12-26",
+    name: "HYDRA–NWM v3.0",
+    question: "Can HYDRA improve predictions of the most hazardous floods early enough to support meaningful protective action, without creating an unacceptable false-alarm burden?",
+    summary: "I’m testing whether machine learning can improve the National Water Model’s forecasts of dangerous floods. I look at how much time people would have to act, which floods the forecasts miss and how often they raise a false alarm.",
+    contribution: "Mitchel builds the software that compares National Water Model v3.0 forecasts with river gauge observations and tests whether machine learning can flag dangerous floods sooner.",
+    limits: "The study is ongoing. Earlier warnings and a reduction in false alarms have yet to be demonstrated.",
+    url: "https://www.hydramodel.ai/",
+    overview: "/projects/hydra-temporal",
+  },
+  /** Earlier AGU26 correction study. Its scores cannot be attributed to NWM v3.0. */
   hydra: {
     code: "https://github.com/Mitchel34/agu-hydra-streamflow-correction",
     scores: "https://github.com/Mitchel34/agu-hydra-streamflow-correction/blob/main/results/scores_by_lead.csv",

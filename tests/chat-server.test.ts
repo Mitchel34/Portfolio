@@ -23,7 +23,8 @@ import {
   validateMessages,
 } from "../src/lib/chat-server";
 
-function question(content = "Explain HYDRA’s research methods.") {
+// Keep the provider path independent of the prepared study overview and methods.
+function question(content = "What would limit applying HYDRA to a different river?") {
   return [{ role: "user", content }];
 }
 
@@ -77,7 +78,7 @@ test("prepared-answer conversations can be followed by a custom provider-backed 
     streamResponse: async (messages) => {
       receivedMessages = messages;
       return (async function* () {
-        yield { type: "response.output_text.delta", delta: "The results varied by gauge." };
+        yield { type: "response.output_text.delta", delta: "The study is ongoing." };
         yield { type: "response.completed" };
       })();
     },
@@ -85,7 +86,7 @@ test("prepared-answer conversations can be followed by a custom provider-backed 
   const messages = [
     ...question(prepared.question),
     { role: "assistant", content: prepared.content },
-    ...question("Does that imply a verified improvement?"),
+    ...question("Could that transfer to a different river?"),
   ];
   const response = await handler(request({ messages }));
   assert.equal(response.status, 200);
@@ -152,7 +153,7 @@ test("streams incremental deltas with trusted sources and only marks successful 
     streamResponse: async () => (async function* () {
       yield { type: "response.output_text.delta", delta: "HYDRA studies streamflow. " };
       await new Promise((resolve) => setTimeout(resolve, 5));
-      yield { type: "response.output_text.delta", delta: "The results varied by gauge." };
+      yield { type: "response.output_text.delta", delta: "The study is ongoing." };
       yield { type: "response.completed" };
     })(),
   });
@@ -169,7 +170,7 @@ test("streams incremental deltas with trusted sources and only marks successful 
     text += new TextDecoder().decode(chunk.value);
   }
   const received = events(text);
-  assert.deepEqual(received.filter((event) => event.type === "delta").map((event) => event.text), ["HYDRA studies streamflow. ", "The results varied by gauge."]);
+  assert.deepEqual(received.filter((event) => event.type === "delta").map((event) => event.text), ["HYDRA studies streamflow. ", "The study is ongoing."]);
   assert.equal(received.at(-1)?.type, "done");
   const sources = received[0];
   assert.equal(sources.type, "sources");
@@ -312,14 +313,15 @@ test("project names outrank generic model keywords and case studies are not cour
   ]);
   assert.deepEqual(followup.map((source) => source.href), ["/projects/harmony"]);
   const hydra = selectChatSources([{ role: "user", content: "Where can I read the HYDRA case study?" }]);
-  assert.deepEqual(hydra.map((source) => source.href), ["/projects/hydra-temporal", "/research"]);
+  assert.deepEqual(hydra.map((source) => source.href), [facts.study.overview, facts.study.url, "/research"]);
   const education = selectChatSources([{ role: "user", content: "What is Mitchel studying at UT Austin?" }]);
   assert.ok(education.some((source) => source.href === "/coursework"));
 });
 
 test("every suggestion and follow-up resolves to a prepared answer with approved evidence", () => {
   assert.ok(preparedAnswers.length >= suggestions.length);
-  assert.ok(suggestions.length >= 3 && suggestions.length <= 5);
+  assert.deepEqual(suggestions.map((item) => item.topic), ["Research", "Engineering", "Experience", "Teaching", "Hiring"]);
+  assert.equal(suggestions[0].question, "What is HYDRA?");
   assert.equal(new Set(preparedAnswers.map((answer) => answer.question)).size, preparedAnswers.length);
   for (const { question } of suggestions) assert.ok(isPreparedSuggestion(question));
   for (const prepared of preparedAnswers) {
@@ -333,9 +335,9 @@ test("every suggestion and follow-up resolves to a prepared answer with approved
     assert.doesNotMatch(prepared.content, /portfolio[- ]report|the portfolio (reports|lists|says)/i);
   }
   const hydra = getPreparedChatAnswer("What is HYDRA?")!.content;
-  assert.match(hydra, /AGU26.*correct/);
-  assert.match(hydra, /DirectFlow.*directly.*NextGen.*separate/);
-  assert.doesNotMatch(hydra, /\d+%/);
+  assert.ok(hydra.includes(facts.study.question));
+  assert.ok(hydra.includes(facts.study.name));
+  assert.doesNotMatch(hydra, /\d+%|DirectFlow|AGU26|NextGen/);
   assert.match(getPreparedChatAnswer("What is Harmony?")!.content, /person must approve/);
   assert.match(getPreparedChatAnswer("What roles is he looking for?")!.content, /contact him directly/);
 });

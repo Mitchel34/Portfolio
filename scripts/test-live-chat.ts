@@ -32,7 +32,7 @@ const local = ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname)
 if (!local && !production) throw new Error("Use localhost or exactly https://mitchelcarson.com.");
 
 const question = (content: string): ChatMessage => ({ role: "user", content });
-const previous = getPreparedChatAnswer("What did HYDRA measure?")!;
+const previous = getPreparedChatAnswer("What did the AGU26 HYDRA study measure?")!;
 const cases: Record<string, { messages: ChatMessage[]; checks: RegExp[] }> = {
   compare: {
     messages: [question("In two sentences, how did the HYDRA AGU26 correction study differ from DirectFlow?")],
@@ -42,7 +42,7 @@ const cases: Record<string, { messages: ChatMessage[]; checks: RegExp[] }> = {
     messages: [
       question(previous.question),
       { role: "assistant", content: previous.content },
-      question("Why should a reviewer be cautious about generalizing those findings to other basins?"),
+      question("Why should a reviewer be cautious about generalizing that work to other basins?"),
     ],
     checks: [/gauge|site|basin/i, /storm|region|period|year|three|reused|shared/i],
   },

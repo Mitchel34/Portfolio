@@ -10,7 +10,7 @@ import { facts } from "../src/lib/facts";
 import { forecast, forecastResult, gauges, methods } from "../src/lib/forecast";
 import { rootMetadata } from "../src/lib/seo";
 
-test("the plot uses all 216 published MAE observations at their correct gauges and leads", () => {
+test("the earlier AGU26 evidence preserves every published gauge and lead", () => {
   // Digest of columns site, method, numeric lead_hours and numeric mae in source order.
   // https://github.com/Mitchel34/agu-hydra-streamflow-correction/blob/4a6dc975d1f4b1f908e484aa4813d75a461dc7ce/results/scores_by_lead.csv
   const rows = gauges.flatMap((site) =>
@@ -23,7 +23,7 @@ test("the plot uses all 216 published MAE observations at their correct gauges a
     "d710513af30858814e7c02a211178c2ec3956c0ab42f5f55bc398488a4afa65d");
 });
 
-test("the flagship result matches the 18-hour MAE comparison and preserves the exception", () => {
+test("archived AGU26 results preserve the gauge-specific 18-hour comparison", () => {
   const { jefferson, galax, sugarGrove } = facts.hydra.mae18;
   for (const [gauge, range] of [["Jefferson", jefferson], ["Galax", galax]] as const) {
     const changes = methods.map((method) => forecastResult(gauge, method, 18).skill);
@@ -32,17 +32,24 @@ test("the flagship result matches the 18-hour MAE comparison and preserves the e
   const sugar = methods.map((method) => forecastResult("Sugar Grove", method, 18));
   assert.equal(sugar.filter(({ skill }) => skill > 0 && skill < 1).length, 2);
   assert.equal(Math.round(forecastResult("Sugar Grove", "Transformer", 18).skill), -15);
-  const study = getProjectBySlug("hydra-temporal");
-  assert.ok(study);
-  for (const text of [study.results, research.evaluation]) {
-    const summary = text.join(" ");
-    assert.match(summary, /18 hours.*mean absolute error/i);
-    assert.ok(summary.includes(jefferson) && summary.includes(galax) && summary.includes(sugarGrove));
-  }
-  assert.equal(work.hydra.codeHref, facts.hydra.code);
-  assert.match(research.scopeNote, /warnings.*goal/i);
+  const priorStudy = research.evaluation.join(" ");
+  assert.match(priorStudy, /18 hours.*mean absolute error/i);
+  assert.ok(priorStudy.includes(jefferson) && priorStudy.includes(galax) && priorStudy.includes(sugarGrove));
   assert.match(research.directFlow.limits, /1–18.*1–16/);
   assert.notEqual(research.directFlow.href, research.nextGenSoftware.href);
+});
+
+test("the current study asks about time to act and false alarms without claiming earlier warnings", () => {
+  const current = getProjectBySlug("hydra-temporal")!;
+  assert.equal(current.title, "HYDRA–NWM v3.0");
+  assert.equal(research.title, current.title);
+  assert.equal(work.hydra.studyName, current.title);
+  assert.equal(work.hydra.title, "HYDRA");
+  assert.equal(current.problem, facts.study.question);
+  assert.match(current.problem, /most hazardous floods.*protective action.*false-alarm burden/);
+  assert.match(research.scopeNote, /ongoing.*warnings.*yet to be demonstrated/i);
+  assert.ok(current.links?.some(link => link.href === "https://www.hydramodel.ai/"));
+  assert.doesNotMatch(JSON.stringify([current, work.hydra, experience[0], site]), /38.1%|30–38%|22–29%|18 hours|DirectFlow|three gauges/);
 });
 
 test("AGU26 records distinguish the two completed activities, award and manuscripts", () => {

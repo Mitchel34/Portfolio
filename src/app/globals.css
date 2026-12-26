@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "./styles/landing.css";
-@import "./styles/forecast.css";
+@import "./styles/study.css";
 @import "./styles/guide.css";
 @import "./styles/pages.css";
 
@@ -71,8 +71,7 @@
   --dialog-shadow: 0 24px 100px -20px #04193070, 0 7px 32px #102f4221;
   --brand: #115b86;
   --mast-height: 5.9rem;
-  --chart-line: #007d85;
-  --chart-baseline: #516982;
+  --water: #086e79;
 }
 
 .dark {
@@ -100,8 +99,7 @@
   --glass-shadow: 0 12px 45px -18px #000b;
   --panel-shadow: 0 14px 42px -18px #020b1550;
   --brand: #8edcec;
-  --chart-line: #56d8ce;
-  --chart-baseline: #a7bfd6;
+  --water: #62dace;
 }
 
 @utility mono-label {
