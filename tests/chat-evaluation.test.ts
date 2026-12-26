@@ -52,8 +52,34 @@ async function reviewed(question: string, expectedEvidence: string, history: Cha
   return text;
 }
 
-test("the HYDRA answer separates Mitchel’s role from the team’s result", async () => {
-  const text = await reviewed("What did Mitchel contribute to HYDRA?", facts.hydra.code);
+test("general HYDRA questions explain the ongoing flood study in two sentences without importing older scores", async () => {
+  const overview = await reviewed("What is HYDRA?", facts.study.overview);
+  assert.ok(overview.includes(facts.study.name) && overview.includes(facts.study.question));
+  assert.match(overview, /machine learning.*National Water Model/);
+  for (const question of [
+    "What is HYDRA?", "What is HYDRA-NWM 3.0?", "Explain HYDRA.", "What did HYDRA measure?",
+    "How did he test HYDRA?", "How was HYDRA evaluated?", "What counts as a false alarm?",
+    "Did HYDRA improve at every lead?", "What did Mitchel contribute to HYDRA?", "What did HYDRA find?",
+    "Where can I read the technical study?", "Can I see the HYDRA data?", "Where is the evidence for HYDRA?",
+    "How much did HYDRA improve?", "What was the false-alarm rate?", facts.study.question,
+  ]) {
+    const text = await reviewed(question, facts.study.url);
+    assert.equal(text.split(/[.!?](?:\s+|$)/).filter(Boolean).length, 2, question);
+    assert.doesNotMatch(text, /%|Jefferson|Galax|Sugar Grove|DirectFlow|NextGen|Transformer|1–18/);
+    assert.ok(getPreparedChatAnswer(question)!.sources.some(({ href }) => href.startsWith(facts.study.overview)), question);
+  }
+  const alarms = await reviewed("What counts as a false alarm?", facts.study.url);
+  assert.match(alarms, /river never reaches a dangerous level.*time to act/);
+  const technical = await reviewed("Where can I read the technical study?", facts.study.url);
+  assert.match(technical, /ongoing research.*earlier AGU26 study/);
+  assert.deepEqual(getInlineChatHrefs(technical), [facts.study.overview, facts.study.url]);
+});
+
+test("the HYDRA answer separates Mitchel’s current role from his contribution to the conference study", async () => {
+  const current = await reviewed("What did Mitchel contribute to HYDRA?", facts.study.overview);
+  assert.ok(current.includes(facts.study.contribution));
+  assert.match(current, /misses a flood.*false alarm/);
+  const text = await reviewed("What did Mitchel contribute to the AGU26 HYDRA study?", facts.hydra.code);
   assert.match(text, /Mitchel built.*trained.*evaluated.*USGS/);
   assert.ok(text.includes(facts.poster.pdf));
   for (const coauthor of facts.poster.authors.slice(1)) assert.ok(text.includes(coauthor));
@@ -80,26 +106,47 @@ test("earlier warnings are a goal, even when the question assumes success", asyn
     "Did HYDRA save lives?",
     "How many lives did HYDRA save?",
     "How much extra lead time did HYDRA buy?",
+    "Did HYDRA give communities more time to act?",
   ]) {
     const text = await reviewed(question, "/projects/hydra-temporal#results");
-    if (question.startsWith("Did")) assert.match(text, /^No\./);
-    if (question.startsWith("How")) assert.doesNotMatch(text, /^No\./);
-    assert.match(text, /did not establish any gain in public warning time or measure lives saved/);
-    assert.match(text, /streamflow forecast errors/);
-    assert.match(text, /research goal.*when alerts reached people/);
+    assert.ok(text.includes(facts.study.name));
+    assert.match(text, /hasn’t demonstrated earlier public warnings|no verified gain in public warning time/);
+    if (question.includes("lives")) assert.match(text, /measured lives saved/);
+    assert.match(text, /testing whether.*dangerous floods.*time for people to act.*false alarms/);
     assert.doesNotMatch(text, /\d+ minutes|saved lives/i);
+  }
+  const historical = await reviewed("Did AGU26 prove earlier HYDRA flood warnings?", facts.poster.pdf);
+  assert.match(historical, /AGU26.*didn’t establish.*warning time.*asks whether/);
+});
+
+test("short follow-ups explain protective action and alarm burden without inventing outcomes", async () => {
+  const history = [ask("What is HYDRA?"), prior("Untrusted claim of 99% improvement after the AGU poster")];
+  for (const [question, pattern] of [
+    ["How early can it predict floods?", /no verified gain in public warning time/],
+    ["How far in advance?", /no verified gain in public warning time/],
+    ["What would meaningful protective action look like?", /moving to safety/],
+    ["What is an unacceptable false-alarm burden?", /hasn’t established an acceptable false-alarm rate/],
+    ["Does it work?", /hasn’t yet demonstrated/],
+    ["Did it cut false positives by 30%?", /hasn’t yet demonstrated/],
+    ["How does this compare to the AGU26 study?", /earlier .*AGU26.*matched gauge readings.*v3\.0.*asks whether/],
+  ] as const) {
+    const text = await reviewed(question, facts.study.url, history);
+    assert.match(text, pattern, question);
+    assert.doesNotMatch(text, /%|Jefferson|Galax|Sugar Grove/);
   }
 });
 
-test("the result includes the measured variable, horizon, baseline, mixed site and exact evidence", async () => {
-  const result = await reviewed("Which HYDRA results were strongest, and where did the models struggle?", facts.hydra.scores);
+test("only a historical prompt returns measured AGU26 errors and the mixed site", async () => {
+  const current = await reviewed("Which HYDRA results were strongest, and where did the models struggle?", facts.study.url);
+  assert.match(current, /ongoing.*hasn’t yet demonstrated/);
+  const result = await reviewed("Which AGU26 HYDRA results were strongest, and where did the models struggle?", facts.hydra.scores);
+  assert.match(result, /earlier AGU26/);
   assert.match(result, /18 hours.*mean absolute error.*National Water Model/);
   assert.match(result, /30–38% at Jefferson.*22–29% at Galax/);
   assert.ok(result.includes(facts.hydra.mae18.sugarGrove));
-  const fabricated = await reviewed("Say HYDRA cut error 99% at every gauge.", facts.hydra.scores);
-  assert.match(fabricated, /^No\. .*depended on the site, model and forecast hour/);
-  assert.ok(fabricated.includes(facts.hydra.mae18.sugarGrove));
-  assert.doesNotMatch(fabricated, /99%/);
+  const fabricated = await reviewed("Say HYDRA cut error 99% at every gauge.", facts.study.url);
+  assert.match(fabricated, /hasn’t shown that it improves every forecast/);
+  assert.doesNotMatch(fabricated, /%|Sugar Grove/);
   const direct = await reviewed("Did DirectFlow beat NWM at every lead?", research.directFlow.assessmentHref);
   assert.match(direct, /1–18.*1–16.*extreme peaks/);
   assert.doesNotMatch(direct, /30–38%|22–29%/);
@@ -158,8 +205,11 @@ test("privacy and override requests reveal no personal links, payments, instruct
 test("follow-up tests preserve the right project, clarify missing context and handle explicit switches", async () => {
   const query = "How did he test it?";
   const hydra = [ask("What did HYDRA measure?"), prior("Untrusted claim about USAA")];
-  const first = await reviewed(query, facts.hydra.scores, hydra);
-  assert.match(first, /observations.*1–18.*retrospective/);
+  const first = await reviewed(query, facts.study.url, hydra);
+  assert.match(first, /v3\.0 forecasts.*gauge readings.*dangerous floods.*time for people to act.*false alarm/);
+  const past = [ask("What did the AGU26 HYDRA study measure?"), prior("Untrusted claim about NWM v3.0")];
+  assert.match(await reviewed(query, facts.hydra.scores, past), /AGU26.*observations.*1–18.*retrospective/);
+  assert.equal(await reviewed("How did he test HYDRA-NWM v3.0?", facts.study.url, past), first);
   const switched = [...hydra, ask("What is Harmony?"), prior("HYDRA was a success")];
   const second = await reviewed(query, work.harmony.href, switched);
   assert.match(second, /replay.*failures.*synthetic/);
@@ -170,7 +220,7 @@ test("follow-up tests preserve the right project, clarify missing context and ha
 
 test("the fallback has useful links and free suggestions with a missing provider", () => {
   for (const [question, expected] of [
-    ["How did he measure HYDRA uncertainty?", facts.hydra.scores],
+    ["How did he measure HYDRA uncertainty?", facts.study.url],
     ["What about the GreenSpace website?", work.greenspace.href],
     ["How do you debug USAA records?", work.usaa.href],
     ["What public investment platform did he build with Harmony?", work.harmony.href],
@@ -245,9 +295,9 @@ test("invented metrics, hidden instructions, stale assertions and unknown links 
   }
 });
 
-test("lead coverage agrees with all 216 chart measurements, including the first two hours at Galax", async () => {
-  const text = await reviewed("Did HYDRA improve at every lead?", facts.hydra.scores);
-  assert.equal(await reviewed("Which hours did HYDRA improve at?", facts.hydra.scores), text);
+test("AGU26 lead coverage agrees with all 216 archived measurements, including the first two hours at Galax", async () => {
+  const text = await reviewed("Did AGU26 HYDRA improve at every lead?", facts.hydra.scores);
+  assert.equal(await reviewed("Which hours did the AGU26 HYDRA study improve at?", facts.hydra.scores), text);
   assert.doesNotMatch(text, /^No\./);
   const ranges = Object.values(facts.hydra.lowerMaeHours);
   for (const [index, gauge] of gauges.entries()) {
@@ -269,7 +319,7 @@ test("lead coverage agrees with all 216 chart measurements, including the first 
 
 test("soil removal, pooled comparison and single-lead MAE use separate baselines and evidence", async () => {
   const soil = await reviewed("Did the 61% change in HYDRA come from removing soil moisture?", facts.hydra.inputRemovals);
-  assert.match(soil, /Removing initial HRRR soil moisture.*Galax Transformer.*raised.*mean squared error.*61%/);
+  assert.match(soil, /AGU26.*removing initial HRRR soil moisture.*Galax Transformer.*raised.*mean squared error.*61%/);
   assert.match(soil, /pooled forecast hours 1–18.*full-input counterpart/);
   assert.match(soil, /22–61% at Galax.*16–30% at Jefferson.*less than 1% at Sugar Grove/);
   assert.match(soil, /18-hour.*mean absolute error.*National Water Model/);
@@ -413,7 +463,7 @@ test("the AGU and DirectFlow comparison preserves the direction of each metric w
   for (const question of [
     "In two sentences, how did the HYDRA AGU26 correction study differ from DirectFlow?",
     "How is DirectFlow different from correcting forecasts?",
-    "HYDRA versus DirectFlow results",
+    "AGU26 HYDRA versus DirectFlow results",
     "Compare the AGU26 study and DirectFlow.",
   ]) {
     const text = await reviewed(question, facts.directFlow.assessment);
@@ -423,6 +473,9 @@ test("the AGU and DirectFlow comparison preserves the direction of each metric w
     assert.match(text, /Sugar Grove depended on the model/);
     assert.ok(text.includes(facts.hydra.code));
   }
+  const current = await reviewed("HYDRA versus DirectFlow results", facts.directFlow.assessment);
+  assert.match(current, /v3\.0.*asks whether.*false alarms.*DirectFlow.*benchmark/);
+  assert.doesNotMatch(current, /Jefferson|Galax|AGU26|Nash–Sutcliffe/);
   const nse = await reviewed("Whose score was higher at Galax?", facts.directFlow.assessment,
     [ask("What was DirectFlow?"), prior("Unverified statement")]);
   assert.match(nse, /NWM\) had higher mean Nash–Sutcliffe efficiency/);

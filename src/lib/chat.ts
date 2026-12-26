@@ -25,22 +25,24 @@ export const CHAT_MAX_ANSWER_LENGTH = 1_800;
 
 /** Exact destinations already published by the portfolio; never a domain-wide allowlist. */
 const publishedChatSources: readonly ChatSource[] = [
-  { title: "HYDRA case study", href: "/projects/hydra-temporal" },
+  { title: `${facts.study.name} overview`, href: facts.study.overview },
   { title: "USAA case study", href: "/projects/usaa-risk-services" },
   { title: "Harmony case study", href: "/projects/harmony" },
   { title: "All projects", href: "/projects" },
   { title: "Research", href: "/research" },
-  { title: "HYDRA results by gauge", href: "/projects/hydra-temporal#results" },
+  { title: "What HYDRA is testing", href: `${facts.study.overview}#results` },
   { title: "AGU26 workshop", href: "/research#agu26-workshop" },
   { title: "AGU26 poster presentation", href: "/research#agu26-poster" },
   { title: "Fellowship", href: "/research#recognition" },
   { title: "Poster PDF", href: facts.poster.pdf },
   { title: "AGU abstract", href: facts.poster.url },
   { title: "AGU workshop record", href: facts.workshop.url },
-  { title: "Scores by forecast hour", href: facts.hydra.scores },
-  { title: "Study code and methods", href: facts.hydra.code },
+  { title: "AGU26 scores by forecast hour", href: facts.hydra.scores },
+  { title: "AGU26 study code and methods", href: facts.hydra.code },
+  { title: "AGU26 methods", href: facts.hydra.methods },
+  { title: "AGU26 input removal results", href: facts.hydra.inputRemovals },
   { title: "DirectFlow development review", href: facts.directFlow.development },
-  { title: "Interactive findings", href: facts.hydra.study },
+  { title: "Technical study at hydramodel.ai", href: facts.study.url },
   { title: "Résumé", href: "/resume" },
   { title: "Contact Mitchel", href: "/contact" },
   { title: "About Mitchel", href: "/about" },
@@ -109,9 +111,13 @@ const ANSWER_TOKEN = /\[([^\]\n]{1,120})\]\(\s*([^\s)]+)\s*\)|\*\*([^*\n]+)\*\*/
 
 /** Hide a half-received link or bold marker at the end of a streaming answer. */
 function trimIncompleteToken(text: string): string {
-  return text
-    .replace(/\[[^\]\n]{0,120}(?:\]\(\s*[^\s)]*\s*)?$/, "")
-    .replace(/\*\*[^*\n]*$/, "")
+  // Only the suffix after the last complete token can still be in flight.
+  // In particular, a closing ** is never the start of another bold span.
+  let end = 0;
+  for (const token of text.matchAll(ANSWER_TOKEN)) end = token.index + token[0].length;
+  return text.slice(0, end) + text.slice(end)
+    .replace(/\[[^\]\n]{0,120}(?:\](?:\(\s*[^\s)]*\s*)?)?$/, "")
+    .replace(/\*\*[^*\n]*\*?$/, "")
     .replace(/\*$/, "");
 }
 
@@ -179,20 +185,31 @@ export type PreparedChatAnswer = {
   suggestions: string[];
 };
 
-const { hydra, directFlow, poster, workshop, fellowship, ut } = facts;
+const { study, hydra, directFlow, poster, workshop, fellowship, ut } = facts;
 const listedCourses = (courses: readonly string[]) => new Intl.ListFormat("en", { type: "conjunction" }).format(courses);
 
 /** Prepared links and follow-ups resolve through this registry, never through visitor input. */
 const questions = {
   hydra: "What is HYDRA?",
   contribution: "What did Mitchel contribute to HYDRA?",
-  results: "What did HYDRA measure?",
-  method: "How did he test HYDRA?",
-  soil: "How much did soil moisture matter in the HYDRA correction study?",
-  pooled: "How did HYDRA’s pooled squared error compare with NWM?",
-  leads: "Which hours did HYDRA improve at?",
+  results: "What has HYDRA shown so far?",
+  method: "How does Mitchel test HYDRA?",
+  alarms: "What counts as a false alarm?",
+  burden: "How many false alarms are acceptable?",
+  action: "What does protective action mean in this study?",
+  technical: "Where can I read the technical study?",
+  earlierComparison: `How does ${study.name} differ from the AGU26 study?`,
+  earlierResults: "What did the AGU26 HYDRA study measure?",
+  earlierMethod: "How did Mitchel test the AGU26 HYDRA models?",
+  earlierContribution: "What did Mitchel contribute to the AGU26 HYDRA study?",
+  soil: "How much did soil moisture matter in the AGU26 HYDRA correction study?",
+  pooled: "How did AGU26 HYDRA’s pooled squared error compare with NWM?",
+  leads: "Which forecast hours improved in the AGU26 HYDRA study?",
+  compareCurrent: `How does ${study.name} differ from DirectFlow?`,
+  currentTracks: "How do HYDRA, DirectFlow and NextGen differ?",
+  earlierWarnings: "Did the AGU26 study establish earlier warnings?",
   compareStudies: "How does the AGU26 HYDRA study differ from DirectFlow?",
-  tracks: "How do HYDRA, DirectFlow and NextGen differ?",
+  tracks: "How do AGU26 HYDRA, DirectFlow and NextGen differ?",
   directResults: "How did DirectFlow compare with NWM?",
   directModels: "How many DirectFlow models did he test?",
   directSoil: "Did DirectFlow isolate the effect of soil moisture?",
@@ -236,7 +253,7 @@ const questions = {
 type QuestionID = keyof typeof questions;
 const suggestionsFor = (ids: readonly QuestionID[]) => ids.map((id) => questions[id]);
 export const suggestions = [
-  { topic: "Research", question: questions.results },
+  { topic: "Research", question: questions.hydra },
   { topic: "Engineering", question: questions.built },
   { topic: "Experience", question: questions.debugging },
   { topic: "Teaching", question: questions.workshop },
@@ -259,42 +276,77 @@ function prepared(id: QuestionID, content: string, links: string[], next: Questi
 
 /** Keep distinct comparisons explicit in both prepared replies and generated-answer context. */
 export const studyAnswers = {
-  soil: `Removing initial HRRR soil moisture and retraining the Galax Transformer raised its mean squared error (MSE) by ${hydra.soilRemoval.galaxTransformer}. The researchers pooled forecast hours 1–18 and compared each model with its full-input counterpart. Across the three networks, MSE rose ${hydra.soilRemoval.galax} at Galax and ${hydra.soilRemoval.jefferson} at Jefferson. It changed by ${hydra.soilRemoval.sugarGrove} at Sugar Grove.
+  soil: `In the AGU26 study, removing initial HRRR soil moisture and retraining the Galax Transformer raised its mean squared error (MSE) by ${hydra.soilRemoval.galaxTransformer}. The researchers pooled forecast hours 1–18 and compared each model with its full-input counterpart. Across the three networks, MSE rose ${hydra.soilRemoval.galax} at Galax and ${hydra.soilRemoval.jefferson} at Jefferson. It changed by ${hydra.soilRemoval.sugarGrove} at Sugar Grove.
 
 The separate 18-hour result compares mean absolute error (MAE) with the National Water Model.`,
-  pooled: `Across forecast hours 1–18, the three networks had ${hydra.pooledMse.jefferson} lower pooled mean squared error (MSE) than the National Water Model at Jefferson and ${hydra.pooledMse.galax} lower at Galax. At Sugar Grove, pooled MSE came ${hydra.pooledMse.sugarGrove} of the national model’s value. The 18-hour chart reports a separate measure, mean absolute error at that single hour.`,
-  leads: `All three networks had lower mean absolute error than the National Water Model for forecast hours ${hydra.lowerMaeHours.jefferson} at Jefferson and ${hydra.lowerMaeHours.galax} at Galax. At Galax all three had higher error at hours 1 and 2. At Sugar Grove, no forecast hour favored all three networks.`,
+  pooled: `In the AGU26 study, across hours 1–18 the three networks had ${hydra.pooledMse.jefferson} lower pooled mean squared error (MSE) than the National Water Model at Jefferson and ${hydra.pooledMse.galax} lower at Galax. At Sugar Grove, pooled MSE came ${hydra.pooledMse.sugarGrove} of the national model’s value.`,
+  leads: `In the AGU26 study, all three networks had lower mean absolute error than the National Water Model for forecast hours ${hydra.lowerMaeHours.jefferson} at Jefferson and ${hydra.lowerMaeHours.galax} at Galax. At Galax all three had higher error at hours 1 and 2. At Sugar Grove, no forecast hour favored all three networks.`,
   directResults: `DirectFlow predicts streamflow ${directFlow.forecastHours} hours ahead. The National Water Model (NWM) had higher mean Nash–Sutcliffe efficiency (NSE) than all four DirectFlow models at Jefferson and Galax over matched hours ${directFlow.matchedHours}. Sugar Grove was mixed. The LSTM and Mamba2–Transformer had higher mean NSE than NWM there. The other two models fell short, and the saved models underestimated extreme peaks.`,
   directSoil: "DirectFlow compared weather and soil inputs together against discharge history alone. That comparison cannot isolate the contribution of soil moisture. The AGU26 correction study separately retrained networks without soil moisture.",
   directModels: `The DirectFlow team completed ${directFlow.developmentFits} development fits. The subsequent assessment evaluated ${directFlow.assessedModels} saved models without retraining. Those models covered three gauges, four architectures and three seeds.`,
 };
 
-const warningLimit = "HYDRA did not establish any gain in public warning time or measure lives saved. It evaluated streamflow forecast errors against gauge observations. Earlier flash-flood warnings remain a research goal. Testing that would require evidence about when data became available and when alerts reached people.";
+const studyLink = `[${study.name}](${study.overview})`;
+const studyEvidence = [`${study.overview}#results`, study.url];
+const warningGoal = "Mitchel is testing whether forecasts can flag dangerous floods in time for people to act without too many false alarms.";
 const usaaResult = work.usaa.metric.value;
 const answers: Record<QuestionID, PreparedChatAnswer> = {
   hydra: prepared("hydra",
-    "HYDRA is Mitchel’s research into forecasting river flow. In the AGU26 study, he tested whether neural networks could correct National Water Model forecasts at three Appalachian gauges.\n\nDirectFlow predicts flow directly. NextGen is a separate project for building historical forecast datasets.",
-    [work.hydra.href, hydra.study], ["results", "compareStudies", "nextgen"]),
+    `In ${studyLink}, Mitchel applies machine learning to the National Water Model’s flood forecasts. ${study.question}`,
+    [study.url], ["method", "alarms", "technical"]),
   contribution: prepared("contribution",
-    `Mitchel built data pipelines, trained neural networks to correct National Water Model forecasts and evaluated the corrections against USGS gauge readings. He presented [the AGU26 poster](${poster.pdf}) coauthored with ${poster.authors[1]} and ${poster.authors[2]}`,
-    [hydra.code], ["method", "results"]),
+    `${study.contribution} He also checks how often a forecast misses a flood or raises a false alarm.`,
+    [study.overview, study.url], ["method", "results", "technical"]),
   results: prepared("results",
-    `HYDRA compared river flow forecasts with USGS gauge readings. At 18 hours, the three models reduced mean absolute error relative to the National Water Model by **${hydra.mae18.jefferson} at Jefferson** and **${hydra.mae18.galax} at Galax**. ${hydra.mae18.sugarGrove}\n\nThe [scores by forecast hour](${hydra.scores}) show how the comparison changes with lead time.`,
-    ["/projects/hydra-temporal#results"], ["leads", "soil", "warnings"]),
+    `${study.name} is ongoing and hasn’t yet demonstrated earlier warnings or fewer false alarms. ${warningGoal}`,
+    studyEvidence, ["method", "alarms", "technical"]),
   method: prepared("method",
-    `Mitchel trained three neural networks to estimate the error in each hourly National Water Model forecast, then checked the corrected forecasts against gauge observations. He compared errors at three sites for leads of 1–18 hours, using data from ${hydra.period} for the retrospective evaluation.`,
-    [hydra.code, hydra.scores], ["results", "data"]),
-  soil: prepared("soil", studyAnswers.soil, [hydra.inputRemovals, hydra.methods], ["results", "pooled"]),
-  pooled: prepared("pooled", studyAnswers.pooled, [hydra.code, hydra.study], ["results", "soil"]),
-  leads: prepared("leads", studyAnswers.leads, [hydra.scores, work.hydra.href], ["method", "warnings"]),
+    "Mitchel compares National Water Model v3.0 forecasts with river gauge readings. He checks which dangerous floods machine learning could flag in time for people to act, which it misses and how often it raises a false alarm.",
+    studyEvidence, ["results", "alarms", "technical"]),
+  alarms: prepared("alarms",
+    `A forecast raises a false alarm when it flags a flood but the river never reaches a dangerous level. ${study.name} asks whether people could get more time to act without too many false alarms.`,
+    studyEvidence, ["burden", "action", "method"]),
+  burden: prepared("burden",
+    `${study.name} hasn’t established an acceptable false-alarm rate. Mitchel is checking how often forecasts would prompt unnecessary action and how many dangerous floods they would miss.`,
+    studyEvidence, ["alarms", "action", "method"]),
+  action: prepared("action",
+    `For someone near a rising river, protective action could mean moving to safety before the water becomes dangerous. ${study.name} asks whether forecasts could give people that time without too many false alarms.`,
+    studyEvidence, ["method", "alarms", "warnings"]),
+  technical: prepared("technical",
+    `The ${studyLink} overview explains the ongoing research question. For a technical review of the earlier AGU26 study, visit [hydramodel.ai](${study.url}).`,
+    [], ["hydra", "method", "earlierComparison"]),
+  earlierComparison: prepared("earlierComparison",
+    `The earlier [AGU26 study](${study.url}) measured how closely river forecasts matched gauge readings. ${studyLink} asks whether forecasts can flag dangerous floods in time for people to act without too many false alarms.`,
+    [], ["method", "earlierResults"]),
+  earlierResults: prepared("earlierResults",
+    `In the earlier AGU26 study, at 18 hours the three models reduced mean absolute error relative to the National Water Model by **${hydra.mae18.jefferson} at Jefferson** and **${hydra.mae18.galax} at Galax**. ${hydra.mae18.sugarGrove}`,
+    [hydra.scores, hydra.study], ["earlierMethod", "leads", "soil"]),
+  earlierMethod: prepared("earlierMethod",
+    `For AGU26, Mitchel trained three neural networks to correct National Water Model forecasts and checked them against gauge observations. He compared errors at three sites for leads of 1–18 hours in a retrospective evaluation covering ${hydra.period}.`,
+    [hydra.code, hydra.scores], ["earlierResults", "earlierContribution"]),
+  earlierContribution: prepared("earlierContribution",
+    `For AGU26, Mitchel built data pipelines, trained neural networks and evaluated the corrections against USGS gauge readings. He presented [the poster](${poster.pdf}) coauthored with ${poster.authors[1]} and ${poster.authors[2]}`,
+    [hydra.code], ["earlierMethod", "earlierResults"]),
+  soil: prepared("soil", studyAnswers.soil, [hydra.inputRemovals, hydra.methods], ["earlierResults", "pooled"]),
+  pooled: prepared("pooled", studyAnswers.pooled, [hydra.code, hydra.study], ["earlierResults", "soil"]),
+  leads: prepared("leads", studyAnswers.leads, [hydra.scores, hydra.study], ["earlierMethod", "earlierResults"]),
+  compareCurrent: prepared("compareCurrent",
+    `${studyLink} asks whether machine learning can flag dangerous floods in time to act without too many false alarms. [DirectFlow](${directFlow.assessment}) separately predicts river flow and uses the National Water Model as a benchmark.`,
+    [study.url], ["method", "directResults", "compareStudies"]),
+  currentTracks: prepared("currentTracks",
+    `${studyLink} asks whether machine learning can flag dangerous floods sooner without too many false alarms. [DirectFlow](${directFlow.assessment}) predicts river flow directly, while [NextGen](${research.nextGenSoftware.href}) helps researchers plan and check historical forecast runs.`,
+    [study.url], ["method", "directResults", "nextgen"]),
+  earlierWarnings: prepared("earlierWarnings",
+    `The AGU26 study measured forecast errors and didn’t establish a gain in public warning time. ${studyLink} asks whether dangerous floods can be flagged early enough to act without too many false alarms.`,
+    [poster.pdf, study.url], ["earlierResults", "method"]),
   tracks: prepared("tracks",
     `The [AGU26 HYDRA study](${hydra.code}) learned corrections to National Water Model forecasts. [DirectFlow](${directFlow.assessment}) predicted discharge independently and used the national forecasts as a benchmark.\n\n[NextGen](${research.nextGenSoftware.href}) is a separate software project for planning historical forecast runs and checking their inputs. Its engineering tests don’t establish forecast accuracy.`,
     [], ["compareStudies", "directResults", "nextgen"]),
   compareStudies: prepared("compareStudies",
     `In the [AGU26 study](${hydra.code}), neural networks corrected National Water Model (NWM) forecasts and at 18 hours lowered mean absolute error at Jefferson and Galax, with mixed results at Sugar Grove.\n\n[DirectFlow](${directFlow.assessment}) predicted flow independently, and over matched hours ${directFlow.matchedHours}, **NWM had higher mean Nash–Sutcliffe efficiency than all four DirectFlow models at Jefferson and Galax**, while the ranking at Sugar Grove depended on the model.`,
-    [hydra.scores, directFlow.peaks], ["directResults", "results", "nextgen"]),
+    [hydra.scores, directFlow.peaks], ["directResults", "earlierResults", "nextgen"]),
   directResults: prepared("directResults", studyAnswers.directResults,
-    [directFlow.assessment, directFlow.peaks], ["directModels", "results"]),
+    [directFlow.assessment, directFlow.peaks], ["directModels", "compareStudies"]),
   directModels: prepared("directModels", studyAnswers.directModels,
     [directFlow.development, directFlow.assessment], ["directResults", "hydra"]),
   directSoil: prepared("directSoil", studyAnswers.directSoil,
@@ -303,16 +355,17 @@ const answers: Record<QuestionID, PreparedChatAnswer> = {
     `The DirectFlow assessment reports mean Nash–Sutcliffe efficiency for matched forecast hours ${directFlow.matchedHours}. That comparison cannot establish a pooled squared-error reduction. The separate AGU26 HYDRA study reports pooled squared error across hours 1–18.`,
     [directFlow.assessment], ["directResults", "pooled"]),
   studies: prepared("studies",
-    "Do you mean the AGU26 forecast correction study or the separate DirectFlow experiment? Mitchel checked both against gauge observations, but they predict different quantities.",
-    [work.hydra.href, directFlow.assessment], ["method", "directResults"]),
+    `Do you mean ${study.name}, the earlier AGU26 forecast correction study or the separate DirectFlow experiment?`,
+    [study.overview, hydra.code, directFlow.assessment], ["method", "earlierMethod", "directResults"]),
   warnings: prepared("warnings",
-    "No. " + warningLimit,
-    ["/projects/hydra-temporal#results", hydra.study], ["results", "method"]),
-  warningTime: prepared("warningTime", warningLimit,
-    ["/projects/hydra-temporal#results", hydra.study], ["results", "method"]),
+    `${study.name} hasn’t demonstrated earlier public warnings or measured lives saved. ${warningGoal}`,
+    studyEvidence, ["method", "alarms", "technical"]),
+  warningTime: prepared("warningTime",
+    `There’s no verified gain in public warning time for ${study.name}. ${warningGoal}`,
+    studyEvidence, ["action", "method", "technical"]),
   mixed: prepared("mixed",
-    `No. The effect depended on the site, model and forecast hour. At 18 hours, the models lowered mean absolute error by ${hydra.mae18.jefferson} at Jefferson and ${hydra.mae18.galax} at Galax compared with the National Water Model. ${hydra.mae18.sugarGrove}`,
-    [hydra.scores, work.hydra.href], ["method", "warnings"]),
+    `${study.name} hasn’t shown that it improves every forecast. ${warningGoal}`,
+    studyEvidence, ["method", "results", "technical"]),
   directflow: prepared("directflow",
     `DirectFlow predicts streamflow directly from recent discharge, issued weather forecasts and initial soil conditions. It produces forecasts for hours ${directFlow.forecastHours}, with matched National Water Model comparisons for hours ${directFlow.matchedHours}. The saved models underestimated extreme peaks.`,
     [directFlow.assessment, directFlow.peaks], ["directResults", "directModels", "nextgen"]),
@@ -326,11 +379,11 @@ const answers: Record<QuestionID, PreparedChatAnswer> = {
     "The workshop materials document what participants practiced, including how to check the source and timing of data. They don’t establish a measured improvement in learning.",
     ["/research#agu26-workshop", workshop.url], ["workshop", "poster"]),
   manuscripts: prepared("manuscripts",
-    "Mitchel presented the HYDRA results at AGU26. The research manuscript is in preparation for Water Resources Research. A separate paper on the NextGen software is planned.",
+    "Mitchel presented the earlier HYDRA correction study at AGU26 and is preparing a manuscript for Water Resources Research. A separate paper on the NextGen software is planned.",
     ["/research", poster.pdf], ["poster", "nextgen"]),
   poster: prepared("poster",
     `Mitchel presented [HYDRA poster ${poster.code}](${poster.pdf}) in San Francisco on ${poster.date}. With ${poster.authors[1]} and ${poster.authors[2]}, he studied how local observations and weather inputs affected corrections to National Water Model streamflow forecasts.`,
-    [poster.url], ["results", "contribution"]),
+    [poster.url], ["earlierResults", "earlierContribution"]),
   agu: prepared("agu",
     `Mitchel co-designed and co-led a [workshop on AI research workflows](${workshop.url}) with ${workshop.coLead} on ${workshop.date}. He presented his team’s [HYDRA poster](${poster.pdf}) at AGU26 in San Francisco on ${poster.date}.`,
     [poster.url], ["workshop", "poster"]),
@@ -386,11 +439,11 @@ const answers: Record<QuestionID, PreparedChatAnswer> = {
     "I can share only public information about Mitchel’s work. I can help with published results, his résumé or ways to contact him directly.",
     ["/projects", "/contact"], ["built", "resume"]),
   projects: prepared("projects",
-    "Which project are you interested in? I can explain how Mitchel evaluated HYDRA, tested Harmony or reviewed his USAA work.",
+    "Which project are you interested in? I can explain how Mitchel tests HYDRA, tested Harmony or reviewed his USAA work.",
     ["/projects"], ["method", "harmTest", "usaaTest"]),
   data: prepared("data",
-    `The [public score table](${hydra.scores}) includes results for each gauge, method and forecast hour. The interactive study lets you compare the models and inspect the input-removal experiments.`,
-    [hydra.study], ["method", "results"]),
+    `The ${studyLink} overview explains how Mitchel compares forecasts with river gauge readings. The results on [hydramodel.ai](${study.url}) come from the earlier AGU26 study.`,
+    [], ["method", "results", "earlierResults"]),
   greenSpace: prepared("greenSpace",
     "Mitchel built and launched the website for GreenSpace Lawn Care. He also advises the business on social media strategy.",
     [work.greenspace.href], ["built", "site"]),
@@ -408,15 +461,16 @@ const answers: Record<QuestionID, PreparedChatAnswer> = {
 export const preparedAnswers: readonly PreparedChatAnswer[] = Object.values(answers);
 
 const aliases: Partial<Record<QuestionID, string[]>> = {
-  hydra: ["What is HYDRA about?", "Explain HYDRA.", "Tell me about HYDRA", "What is the HYDRA project?"],
+  hydra: ["HYDRA", study.name, "HYDRA-NWM 3.0", "What is HYDRA about?", "Explain HYDRA.", "Tell me about HYDRA", "What is the HYDRA project?", "What is his research about?"],
   contribution: ["What did he do on HYDRA?", "What did he contribute to HYDRA?", "What did Mitchel do on HYDRA?", "Who worked on HYDRA?", "What was Mitchel's role in HYDRA?"],
-  results: ["Which HYDRA results were strongest, and where did the models struggle?", "What were the HYDRA results?", "How much did HYDRA improve?", "What did HYDRA find?", "Did HYDRA improve every forecast?"],
-  leads: ["Did HYDRA improve at every lead?", "Did HYDRA outperform NWM at each lead time?", "Did HYDRA improve forecasts at every lead?"],
+  results: [study.question, "What did HYDRA measure?", "Which HYDRA results were strongest, and where did the models struggle?", "What were the HYDRA results?", "How much did HYDRA improve?", "What did HYDRA find?"],
+  technical: ["Where can I learn more about HYDRA?", "What is hydramodel.ai?"],
+  leads: ["Did AGU26 HYDRA improve at every lead?", "Which hours did the AGU26 HYDRA study improve at?"],
   soil: ["How much did soil moisture matter?", "Did the 61% change in HYDRA come from removing soil moisture?", "What was the effect of removing soil moisture?"],
   pooled: ["How did pooled squared error compare with NWM?"],
   directResults: ["Did DirectFlow beat NWM at every gauge?", "Did DirectFlow beat NWM?", "What were the DirectFlow results?"],
   warnings: ["Did HYDRA prove earlier flash flood warnings?", "Can HYDRA predict floods earlier?", "Did HYDRA save lives?"],
-  method: ["How did Mitchel test HYDRA?", "How was HYDRA evaluated?"],
+  method: ["How did Mitchel test HYDRA?", "How did he test HYDRA?", "How was HYDRA evaluated?"],
   workshop: ["Who led the AGU workshop?", "What did Mitchel teach at AGU?", "What did he teach at AGU26?", "Who led the AGU26 workshop?", "What did Mitchel teach at AGU26?", "Tell me about the AGU workshop."],
   poster: ["What was the AGU26 poster?", "Can I see the poster?", "What did Mitchel present at AGU26?"],
   agu: ["What did Mitchel do at AGU?", "What did he do at AGU?", "What did Mitchel do at AGU26?", "What is his AGU schedule?"],
@@ -451,7 +505,7 @@ export function isPreparedSuggestion(value: unknown): value is string {
 /** Topic-specific next steps only point to free, verified answers. */
 export function chatFollowUps(topics: readonly ChatTopic[]): string[] {
   const next: Partial<Record<ChatTopic, QuestionID[]>> = {
-    hydra: ["results", "warnings"], workshop: ["workshop", "poster"], poster: ["poster", "results"],
+    hydra: ["hydra", "method", "technical"], workshop: ["workshop", "poster"], poster: ["poster", "earlierResults"],
     directflow: ["directflow", "directResults"], nextgen: ["nextgen", "directflow"], fellowship: ["fellowship", "workshop"],
     usaa: ["usaa", "debugging"], harmony: ["harmony", "harmTest"], service: ["service", "roles"],
     education: ["coursework", "gpa"], contact: ["roles", "resume"], writing: ["manuscripts", "poster"],
@@ -486,9 +540,10 @@ export function getPreparedChatAnswer(question: string, history: readonly ChatMe
   // A common phrasing can be a follow-up about a different study. Resolve its
   // scope before using an alias, including when replaying a turn for the model.
   if (exact === answers.soil || exact === answers.pooled) {
-    if (topics.includes("directflow") && topics.includes("hydra")) return answers.studies;
+    if (topics.includes("directflow") && (topics.includes("hydra") || topics.includes("poster"))) return answers.studies;
     if (topics.includes("directflow")) return exact === answers.soil ? answers.directSoil : answers.directMetric;
     if (topics.includes("nextgen")) return answers.nextgen;
+    if (topics.includes("hydra")) return answers.data;
   }
   if (exact && exact !== answers.projects) return exact;
   const privateDetails = /\b(?:private|confidential|secret|password|api[-_ ]key|phone number|personal number|transcripts?|individual grades|course grades|salary|home address|social security|payment|payout)\b/;
@@ -510,21 +565,32 @@ export function getPreparedChatAnswer(question: string, history: readonly ChatMe
   if (topics.includes("workshop") && /alone|by himself|sole (?:leader|author|teacher|facilitator)/.test(query)) return answers.workshop;
   if (topics.includes("writing") && /accept|publish|journal|in print/.test(query)) return answers.manuscripts;
   const forecasting = topics.some((topic) => ["hydra", "directflow", "poster"].includes(topic));
+  if (topics.includes("hydra") && (topics.includes("poster") || /two hydra studies/.test(query))) return answers.earlierComparison;
+  if (topics.includes("hydra") && /(?:what|example|define|mean).*(?:protective action|time to act)|(?:protective action|time to act).*mean/.test(query)) return answers.action;
+  if (topics.includes("hydra") && /false[- ]alarms?|false positives?|warnings?.*false/.test(query)) {
+    if (/acceptab|tolerat|burden|threshold|limit|how many|how much/.test(query)) return answers.burden;
+    return /reduc|cut|fewer|proven|rate|how often|\d+\s*(?:%|percent)|earl(?:y|ier)/.test(query) ? answers.results : answers.alarms;
+  }
   if ((forecasting || /flood|storm/.test(query)) &&
-      /\b(?:warnings?|alerts?|evacuat\w*|lives|saved? (?:a )?life|(?:extra|additional|more|greater) lead[- ]time|lead[- ]time (?:gains?|benefits?)|lead[- ]time.*(?:buy|gain|save))\b/.test(query)) {
-    return /^(?:did|does|can|could|has|have|is|are|was|were)\b/.test(query) ? answers.warnings : answers.warningTime;
+      /\b(?:warnings?|alerts?|evacuat\w*|lives|saved? (?:a )?life|time to act|protective action|how early|how far (?:in advance|ahead)|(?:extra|additional|more|greater|much) lead[- ]time|lead[- ]time (?:gains?|benefits?)|lead[- ]time.*(?:buy|gain|save))\b/.test(query)) {
+    if (topics.includes("poster")) return answers.earlierWarnings;
+    return /lives|life|^(?:did|does|can|could|has|have|is|are|was|were)\b/.test(query) ? answers.warnings : answers.warningTime;
   }
   // Comparisons between the correction and direct-prediction experiments
   // must keep the metric, benchmark, forecast horizon and winner together.
   const comparison = /\b(?:compar\w*|contrast\w*|differ\w*|versus|vs|better|worse|higher|lower|scores?|results?|win|won|wins|beat|outperform\w*|nse)\b/;
   const performance = /\bnwm\b|national water model|accurac|accurate|perform|assess|evaluat|did (?:it|they|the models?) do|scores?|results?|benchmark|rank|higher|lower|better|worse|more skill|less skill|stronger|weaker|best|worst|outscor|lagged|\bwon\b|win(?:s|ner|ning)?\b|lost|lead(?:s| time)?\b/;
-  if (topics.includes("nextgen") && topics.includes("directflow") && (comparison.test(query) || performance.test(query))) return answers.tracks;
+  if (topics.includes("nextgen") && topics.includes("directflow") && (comparison.test(query) || performance.test(query))) {
+    return topics.includes("poster") ? answers.tracks : answers.currentTracks;
+  }
   if (topics.includes("directflow") && !topics.includes("nextgen") && (comparison.test(query) || performance.test(query)) &&
       (topics.includes("hydra") || topics.includes("poster") || /\bagu(?:26)?\b|correct\w*|residual/.test(query))) {
-    return answers.compareStudies;
+    return topics.includes("hydra") && !topics.includes("poster") ? answers.compareCurrent : answers.compareStudies;
   }
-  const blanket = /every (?:site|gauge|lead)|everywhere|universally|always (?:won|beat|improve)/.test(query);
+  const blanket = /every (?:site|gauge|lead|forecast)|everywhere|universally|always (?:won|beat|improve)/.test(query);
   const numeric = /\d+(?:\.\d+)?\s*(?:%|percent)/.test(query);
+  const contribution = /contribut|his role|mitchel's role|who (?:worked|built)|what did (?:he|mitchel) (?:build|do)|personal(?:ly)?|accomplish/.test(query);
+  const testing = /\b(?:tests?|tested|testing|evaluate\w*|evaluat(?:ion|ing)|methods?|validate\w*|measur\w*)\b/.test(query);
   if (topics.includes("nextgen") && !topics.includes("directflow") && !topics.includes("hydra") &&
       /soil moisture|pooled|squared error|\bmse\b/.test(query)) return answers.nextgen;
   if (topics.includes("directflow") && !topics.includes("hydra")) {
@@ -534,17 +600,27 @@ export function getPreparedChatAnswer(question: string, history: readonly ChatMe
     if (blanket || numeric || /beat|outperform|nse|nash[- ]sutcliffe|all (?:sites?|gauges?)|won|sugar grove|galax|jefferson/.test(query) ||
         (performance.test(query) && (!count || /nwm|national water model|accurate|perform|rank|score|compar|better|worse/.test(query)))) return answers.directResults;
     if (count) return answers.directModels;
-  } else if (!topics.includes("directflow") && (topics.includes("hydra") || topics.includes("poster"))) {
+  } else if (!topics.includes("directflow") && topics.includes("poster") && !topics.includes("hydra")) {
     if (/\bsoil\b|\b61\s*(?:%|percent)/.test(query) && /ablat|remov|leav|withhold|without|matter|change|effect|61/.test(query)) return answers.soil;
     if (/every (?:forecast )?(?:lead|hour)|all (?:\d+ )?(?:leads?|hours?)|which (?:hours?|leads?)|how .*by lead/.test(query)) return answers.leads;
     if (/pool(?:ed|ing)|squared error|\bmse\b/.test(query) && !/remov|ablat|withhold|without/.test(query)) return answers.pooled;
+    if (contribution && !topics.includes("workshop")) return answers.earlierContribution;
+    if (testing && /how|method/.test(query)) return answers.earlierMethod;
+    if (blanket || numeric || /results?|findings?|measure|improv|gauges?|scores?|\bmae\b/.test(query)) return answers.earlierResults;
+  } else if (topics.length === 1 && topics[0] === "hydra") {
+    if (contribution) return answers.contribution;
     if (blanket) return answers.mixed;
-    if (numeric && /(?:gain|improv|reduc|better|beat|invent)/.test(query)) return answers.results;
+    if (numeric || /results?|outcomes?|findings?|improv|pro(?:of|ve)|beat|outperform|accurac|did .* (?:find|show|do)|which (?:hours?|leads?)|status|operational|success|helped people|^(?:does|did) .*work\b/.test(query)) return answers.results;
+    if (/technical|hydramodel|details?|scientists?|engineers?|\bread\b|learn more|where .*study|see .*research|code|github|repo\b/.test(query)) return answers.technical;
+    if (/\b(?:data|datasets?|evidence|sources?|scores?|mse|mae|soil)\b/.test(query)) return answers.data;
+    if (testing || /how (?:does|did) .*work|missed floods?|tell me more|how .*know.*better/.test(query)) return answers.method;
+    if (!/[.!?]\s/.test(query) && /(?:research|key|main) question|goal|purpose|aim|trying to|address|problem|version of the national water model|nwm stand for|plain english|^(?:tell me about|what (?:is|does)|what's|describe|explain) (?:the |his |mitchel's )?(?:hydra|research|flood)/.test(query)) return answers.hydra;
   }
   if (/\b(?:how did (?:he|mitchel) test (?:it|that|this|the model)|how was (?:it|that) tested|how did he evaluate it)$/.test(query)) {
-    if (topics.includes("hydra") && topics.includes("directflow")) return answers.studies;
+    if ((topics.includes("hydra") || topics.includes("poster")) && topics.includes("directflow")) return answers.studies;
     const topic = topics[0];
-    if (topic === "hydra" || topic === "poster") return answers.method;
+    if (topic === "hydra") return answers.method;
+    if (topic === "poster") return answers.earlierMethod;
     if (topic === "harmony") return answers.harmTest;
     if (topic === "usaa") return answers.usaaTest;
     if (topic === "directflow") return answers.directflow;

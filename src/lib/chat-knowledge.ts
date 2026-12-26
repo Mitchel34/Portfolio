@@ -10,7 +10,7 @@ import { facts } from "./facts";
 export function buildChatProfile() {
   return {
     revision: facts.revision,
-    reviewedAt: facts.reviewedAt,
+    reviewedAt: facts.study.reviewedAt,
     name: site.name,
     title: site.title,
     location: site.location,
@@ -48,7 +48,7 @@ export function buildChatProfile() {
 
 type TopicRecord = { evidence: unknown; hrefs: string[] };
 const direct = research.directFlow;
-const { hydra, poster, workshop } = facts;
+const { study, hydra, poster, workshop } = facts;
 
 function caseStudy(href: string) {
   return projects.find((project) => `/projects/${project.slug}` === href);
@@ -57,35 +57,20 @@ function caseStudy(href: string) {
 function topicRecord(topic: ChatTopic, query: string): TopicRecord {
   const code = /\b(?:code|github|repo|repository|implementation|source|demo)\b/.test(query);
   switch (topic) {
-    case "hydra": {
-      const results = /(?:scores?|measure|error|perform|results?|improv|\bmae\b|gauge|benchmark|skill|lead[- ]time|18[ -]?h)/.test(query);
-      const study = caseStudy(work.hydra.href);
-      const soil = /soil|ablat|input remov|without|61%/.test(query);
-      const aggregate = /pooled|squared error|\bmse\b/.test(query);
+    case "hydra":
       return {
         evidence: {
-          study: "AGU26 local residual correction",
-          status: research.status,
-          authors: poster.authors,
-          contribution: study?.impact,
-          stack: study?.stack,
-          method: research.architecture,
-          evaluation: research.evaluation,
-          byLead: studyAnswers.leads,
-          ...(soil && { soilRemoval: studyAnswers.soil }),
-          ...(aggregate && { pooledComparison: studyAnswers.pooled }),
-          removals: study?.approach,
-          limitations: [...research.constraints, research.scopeNote],
-          related: "DirectFlow predicts discharge independently. NextGen is reforecast software.",
+          study: study.name,
+          question: study.question,
+          contribution: study.contribution,
+          evaluation: research.floodQuestions,
+          limits: study.limits,
+          technicalSite: "The technical site documents the earlier AGU26 work. Its results cannot be attributed to the current study.",
         },
-        hrefs: soil ? [hydra.inputRemovals, hydra.methods]
-          : aggregate ? [hydra.code, hydra.study]
-          : code ? [hydra.code, work.hydra.href]
-          : results ? [hydra.scores, "/projects/hydra-temporal#results", hydra.study]
-          : /\bcase study\b/.test(query) ? [work.hydra.href, "/research"]
-          : [work.hydra.href, "/research", hydra.code],
+        hrefs: code || /technical|details?|scientist|engineer|hydramodel/.test(query)
+          ? [study.url, study.overview]
+          : [study.overview, study.url, "/research"],
       };
-    }
     case "directflow":
       return {
         evidence: { ...direct, measured: studyAnswers.directResults, stages: studyAnswers.directModels, jointInputs: studyAnswers.directSoil, status: "Saved checkpoints evaluated. Scientific review continues." },
@@ -95,12 +80,30 @@ function topicRecord(topic: ChatTopic, query: string): TopicRecord {
       };
     case "nextgen":
       return { evidence: research.nextGenSoftware, hrefs: [research.nextGenSoftware.href] };
-    case "poster":
+    case "poster": {
+      const soil = /soil|ablat|input remov|61%/.test(query);
+      const aggregate = /pooled|squared error|\bmse\b/.test(query);
+      const results = /scores?|measure|error|perform|results?|improv|\bmae\b|gauge|benchmark|skill|lead|18[ -]?h/.test(query);
       return {
-        evidence: { ...poster, presentation: talks.find((talk) => talk.kind === "Poster"), results: research.evaluation, limits: research.scopeNote },
-        hrefs: /program|conference|dates?/.test(query)
-          ? [poster.url, poster.pdf] : [poster.pdf, poster.url, "/research#agu26-poster"],
+        evidence: {
+          ...poster,
+          study: "Earlier AGU26 forecast correction study. Its results do not establish warning benefits or performance for NWM v3.0.",
+          presentation: talks.find((talk) => talk.kind === "Poster"),
+          method: research.architecture,
+          results: research.evaluation,
+          byLead: studyAnswers.leads,
+          ...(soil && { soilRemoval: studyAnswers.soil }),
+          ...(aggregate && { pooledComparison: studyAnswers.pooled }),
+          limits: research.constraints,
+        },
+        hrefs: soil ? [hydra.inputRemovals, hydra.methods]
+          : aggregate ? [hydra.code, hydra.study]
+          : code ? [hydra.code, hydra.methods]
+          : results ? [hydra.scores, hydra.study, poster.pdf]
+          : /program|conference|dates?/.test(query) ? [poster.url, poster.pdf]
+          : [poster.pdf, poster.url, "/research#agu26-poster"],
       };
+    }
     case "workshop": {
       const session = talks.find((talk) => talk.kind === "Workshop");
       return {
@@ -185,7 +188,7 @@ export function retrieveChatContext(messages: readonly ChatMessage[]) {
   }
   return {
     revision: facts.revision,
-    reviewedAt: facts.reviewedAt,
+    reviewedAt: facts.study.reviewedAt,
     topics,
     records: records.map(({ evidence }) => evidence),
     sources: collectSources(records),

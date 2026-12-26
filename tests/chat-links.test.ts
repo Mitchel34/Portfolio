@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { chatSources, getChatSource, getUnlinkedChatSources, isTrustedChatHref, parseChatAnswer } from "../src/lib/chat";
 import { openSource, projects, site, talks, work } from "../src/lib/content";
+import { facts } from "../src/lib/facts";
 
 test("the guide can link every published client, repository, and conference destination", () => {
   const published = [
@@ -27,7 +28,27 @@ test("the guide can link every published client, repository, and conference dest
 test("public sources remain unique and preserve existing source titles", () => {
   assert.equal(chatSources.length, new Set(chatSources.map((source) => source.href)).size);
   assert.equal(getChatSource("/research")?.title, "Research");
-  assert.equal(getChatSource("/projects/hydra-temporal")?.title, "HYDRA case study");
+  assert.equal(getChatSource(facts.study.overview)?.title, `${facts.study.name} overview`);
+  assert.equal(getChatSource(facts.study.url)?.title, "Technical study at hydramodel.ai");
+  assert.equal(getChatSource(`${facts.study.overview}#results`)?.title, "What HYDRA is testing");
+  assert.match(getChatSource(facts.hydra.scores)!.title, /AGU26/);
+});
+
+test("a streamed or stopped answer keeps complete tokens and hides only unfinished markup", () => {
+  const incremental = (text: string) => parseChatAnswer(text, { streaming: true });
+  const prefix = "A **completed phrase** followed by text and [a link](/research). ";
+  const expected = parseChatAnswer(prefix);
+  assert.deepEqual(incremental(prefix), expected);
+  assert.deepEqual(incremental("A **completed phrase**"), parseChatAnswer("A **completed phrase**"));
+  for (const token of ["**another phrase**", "[the study](/projects/hydra-temporal)"]) {
+    for (let length = 1; length < token.length; length++) {
+      const partial = prefix + token.slice(0, length);
+      assert.deepEqual(incremental(partial), expected, partial);
+    }
+    assert.deepEqual(incremental(prefix + token), parseChatAnswer(prefix + token));
+    assert.deepEqual(incremental(prefix + token + " continues"), parseChatAnswer(prefix + token + " continues"));
+  }
+  assert.deepEqual(incremental("A [label] followed by words"), parseChatAnswer("A [label] followed by words"));
 });
 
 test("absolute internal links resolve to the same exact published source and deduplicate", () => {
@@ -57,6 +78,8 @@ test("link markup can surround an exact known destination with whitespace", () =
 test("trust stays limited to exact published URLs, including on known domains", () => {
   for (const href of [
     "https://github.com/Mitchel34/unpublished-project",
+    "https://www.hydramodel.ai/unpublished",
+    "https://www.hydramodel.ai.evil.example/",
     `${openSource[0].url}/issues/new`,
     `${work.greenspace.href}?redirect=https://example.com`,
     "https://www.greenspacelawncare.us.evil.example/",
